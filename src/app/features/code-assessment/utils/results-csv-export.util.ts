@@ -50,6 +50,9 @@ interface ModuleMetricCsvRow extends CsvRow {
   n_components: number | undefined;
   shared_variable_count: number | undefined;
   shared_file_count: number | undefined;
+  shared_library_call_count: number | undefined;
+  shared_config_key_count: number | undefined;
+  shared_data_column_count: number | undefined;
   is_script_file: boolean | undefined;
   ml_content_only: boolean | undefined;
   stages_detected: string;
@@ -125,6 +128,9 @@ const MODULE_HEADERS = [
   "n_components",
   "shared_variable_count",
   "shared_file_count",
+  "shared_library_call_count",
+  "shared_config_key_count",
+  "shared_data_column_count",
   "is_script_file",
   "ml_content_only",
   "stages_detected",
@@ -272,6 +278,9 @@ function buildModuleRows(
       n_components: getNumber(fileData, "n_components"),
       shared_variable_count: getNumber(fileData, "shared_variable_count"),
       shared_file_count: getNumber(fileData, "shared_file_count"),
+      shared_library_call_count: getNumber(fileData, "shared_library_call_count"),
+      shared_config_key_count: getNumber(fileData, "shared_config_key_count"),
+      shared_data_column_count: getNumber(fileData, "shared_data_column_count"),
       is_script_file: getBoolean(fileData, "is_script_file"),
       ml_content_only: getBoolean(fileData, "ml_content_only"),
       stages_detected: safeJoinArray(getStringArray(fileData, "stages_detected")),
@@ -383,9 +392,6 @@ function getPackageScore(
 ): number | undefined {
   if (metricId === "fcpp") {
     return scaleToTen(getNumber(packageData, "fcpp"));
-  }
-  if (metricId === "scpp") {
-    return scaleToTen(getNumber(packageData, "scpp"));
   }
   // ccpp is on a 1-5 CCP_i scale, not 0-10 - see the ccp_level column instead.
   return undefined;

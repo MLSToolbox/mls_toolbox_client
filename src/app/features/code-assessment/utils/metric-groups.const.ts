@@ -6,4 +6,4 @@
  * results-csv-export.util.ts, which could silently drift apart.
  */
 export const MODULE_METRICS = new Set(["ccpm", "scpm", "fcpm"]);
-export const PACKAGE_METRICS = new Set(["fcpp", "scpp", "ccpp"]);
+export const PACKAGE_METRICS = new Set(["fcpp", "ccpp"]);

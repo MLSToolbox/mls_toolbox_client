@@ -159,19 +159,34 @@ export interface SCPMMessage {
 }
 
 export interface SCPMFileResult {
+  // LCC+_ML: SCPM = |M_v ∪ M_f ∪ M_l ∪ M_c ∪ M_d| / (n*(n-1)/2), each relation
+  // type closed transitively on its own before the union - see scpm_analyzer.py.
   scpm: number | null;
   n_methods: number;
   n_possible_pairs: number;
   n_shared_pairs: number;
   shared_pairs: [string, string][];
+  // M_v: shared class attribute / module-level variable
   shared_variable_count: number;
-  shared_file_count: number;
   shared_vars: string[];
+  // M_f: shared data/model file
+  shared_file_count: number;
   shared_files: string[];
-  shared_type: 'variables' | 'files' | 'mixed';
+  // M_l: same function invoked from a common ML library
+  shared_library_call_count: number;
+  shared_library_calls: string[];
+  // M_c: same configuration key / hyperparameter
+  shared_config_key_count: number;
+  shared_config_keys: string[];
+  // M_d: same data column / feature
+  shared_data_column_count: number;
+  shared_data_columns: string[];
   breakdown: {
     pairs_via_variables: number;
     pairs_via_files: number;
+    pairs_via_library_calls: number;
+    pairs_via_config: number;
+    pairs_via_data_columns: number;
   };
   cohesion_level: 'very_high' | 'high' | 'medium' | 'low' | 'very_low' | 'not_applicable';
   n_components: number;
@@ -262,44 +277,6 @@ export interface FCPPResult extends AnalysisResult {
           node_b: string;
           type: string;
           reason: string;
-        }>;
-      };
-    };
-  };
-  messages: {
-    by_package?: {
-      [packagePath: string]: Array<{
-        diagnosis?: string;
-        recommendation?: string;
-        severity?: 'critical' | 'warning' | 'info' | 'success';
-      }>;
-    };
-  };
-}
-
-export interface SCPPResult extends AnalysisResult {
-  details?: {
-    summary?: {
-      total_packages_analyzed?: number;
-      average_scpp_score?: number;
-      avg_shared_pairs?: number;
-      packages_with_issues?: number;
-    };
-    packages?: {
-      [packagePath: string]: {
-        scpp?: number ;
-        cohesion_level?: string;
-        n_nodes?: number;
-        n_shared?: number;
-        n_pairs?: number;
-        n_groups?: number;
-        groups?: Array<string[]>;
-        isolated_nodes?: string[];
-        nodes?: string[];
-        connections?: Array<{
-          node_a: string;
-          node_b: string;
-          shared_resources: string[];
         }>;
       };
     };

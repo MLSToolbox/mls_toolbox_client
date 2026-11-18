@@ -188,7 +188,7 @@ export class AssessmentStructureComponent implements OnInit {
       enabled: true,
       selected: false,
       config: {
-        metrics: ["ccpm", "scpm", "fcpm", "ccpp", "scpp", "fcpp"],
+        metrics: ["ccpm", "scpm", "fcpm", "ccpp", "fcpp"],
       },
     },
     {

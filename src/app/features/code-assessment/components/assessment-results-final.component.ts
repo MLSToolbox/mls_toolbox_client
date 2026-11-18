@@ -6,7 +6,6 @@ import {
   SCPMResult,
   FCPMResult,
   FCPPResult,
-  SCPPResult,
   CCPPResult,
   MetricDocSection,
   MetricDocumentation,
@@ -625,15 +624,11 @@ interface FileMetricsData {
                       </div>
                     </div>
 
-                    <!-- Shared Resources Summary -->
+                    <!-- Shared Resources Summary: one card per LCC+_ML relation type
+                         (M_v/M_f/M_l/M_c/M_d). No "predominant type" summary card here
+                         any more - with 5 types, a single collapsed label would hide
+                         more than these cards already show directly. -->
                     <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-lg p-4 border border-cyan-200">
-                        <div class="text-xs font-semibold text-cyan-600 mb-1">SHARED TYPE</div>
-                        <div class="text-lg font-bold capitalize text-cyan-700">
-                          {{ selectedFileData[metricId].data.shared_type || 'N/A' }}
-                        </div>
-                      </div>
-
                       <div class="bg-gradient-to-br from-lime-50 to-lime-100 rounded-lg p-4 border border-lime-200">
                         <div class="text-xs font-semibold text-lime-600 mb-1">SHARED VARIABLES</div>
                         <div class="text-2xl font-bold text-lime-700">
@@ -647,10 +642,34 @@ interface FileMetricsData {
                           {{ selectedFileData[metricId].data.shared_file_count || 0 }}
                         </div>
                       </div>
+
+                      <div class="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-lg p-4 border border-cyan-200">
+                        <div class="text-xs font-semibold text-cyan-600 mb-1">SHARED ML LIBRARY CALLS</div>
+                        <div class="text-2xl font-bold text-cyan-700">
+                          {{ selectedFileData[metricId].data.shared_library_call_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-fuchsia-50 to-fuchsia-100 rounded-lg p-4 border border-fuchsia-200">
+                        <div class="text-xs font-semibold text-fuchsia-600 mb-1">SHARED CONFIG KEYS</div>
+                        <div class="text-2xl font-bold text-fuchsia-700">
+                          {{ selectedFileData[metricId].data.shared_config_key_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-sky-50 to-sky-100 rounded-lg p-4 border border-sky-200">
+                        <div class="text-xs font-semibold text-sky-600 mb-1">SHARED DATA COLUMNS</div>
+                        <div class="text-2xl font-bold text-sky-700">
+                          {{ selectedFileData[metricId].data.shared_data_column_count || 0 }}
+                        </div>
+                      </div>
                     </div>
 
-                    <!-- Breakdown Metrics -->
-                    <div *ngIf="selectedFileData[metricId].data.breakdown" class="grid grid-cols-2 gap-4">
+                    <!-- Breakdown Metrics: connected pairs contributed by each relation
+                         type (after that type's own transitive closure - see SCPM
+                         formula note above). A pair can appear in more than one type's
+                         count, since the final score is the union across all 5. -->
+                    <div *ngIf="selectedFileData[metricId].data.breakdown" class="grid grid-cols-3 gap-4">
                       <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 border border-violet-200">
                         <div class="text-xs font-semibold text-violet-600 mb-1">PAIRS VIA VARIABLES</div>
                         <div class="text-2xl font-bold text-violet-700">
@@ -664,6 +683,27 @@ interface FileMetricsData {
                           {{ selectedFileData[metricId].data.breakdown.pairs_via_files || 0 }}
                         </div>
                       </div>
+
+                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
+                        <div class="text-xs font-semibold text-teal-600 mb-1">PAIRS VIA LIBRARY CALLS</div>
+                        <div class="text-2xl font-bold text-teal-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_library_calls || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
+                        <div class="text-xs font-semibold text-pink-600 mb-1">PAIRS VIA CONFIG</div>
+                        <div class="text-2xl font-bold text-pink-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_config || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">PAIRS VIA DATA COLUMNS</div>
+                        <div class="text-2xl font-bold text-indigo-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_data_columns || 0 }}
+                        </div>
+                      </div>
                     </div>
 
                     <!-- Disconnected Methods Warning -->
@@ -675,7 +715,7 @@ interface FileMetricsData {
                         </svg>
                         <div class="flex-1">
                           <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Disconnected Methods ({{ selectedFileData[metricId].data.n_disconnected_methods }})</div>
-                          <p class="text-xs text-red-800 mb-2">These methods don't share variables/files with others:</p>
+                          <p class="text-xs text-red-800 mb-2">These methods don't share variables, files, ML library calls, configuration keys, or data columns with others:</p>
                           <div class="flex flex-wrap gap-2">
                             <span *ngFor="let method of selectedFileData[metricId].data.disconnected_methods"
                                   class="px-2 py-1 text-xs font-mono rounded bg-white border border-red-300 text-red-700">
@@ -706,6 +746,42 @@ interface FileMetricsData {
                         <span *ngFor="let file of selectedFileData[metricId].data.shared_files"
                               class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-blue-300 text-blue-700">
                           {{ file }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Shared ML Library Calls List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_library_calls && selectedFileData[metricId].data.shared_library_calls.length > 0"
+                         class="bg-gradient-to-r from-cyan-50 to-teal-50 rounded-lg p-4 border border-cyan-200">
+                      <div class="text-xs font-semibold text-cyan-700 mb-2 uppercase tracking-wide">Shared ML Library Calls</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let call of selectedFileData[metricId].data.shared_library_calls"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-cyan-300 text-cyan-700">
+                          {{ call }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Shared Configuration Keys List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_config_keys && selectedFileData[metricId].data.shared_config_keys.length > 0"
+                         class="bg-gradient-to-r from-fuchsia-50 to-pink-50 rounded-lg p-4 border border-fuchsia-200">
+                      <div class="text-xs font-semibold text-fuchsia-700 mb-2 uppercase tracking-wide">Shared Configuration Keys</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let key of selectedFileData[metricId].data.shared_config_keys"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-fuchsia-300 text-fuchsia-700">
+                          {{ key }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Shared Data Columns List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_data_columns && selectedFileData[metricId].data.shared_data_columns.length > 0"
+                         class="bg-gradient-to-r from-sky-50 to-indigo-50 rounded-lg p-4 border border-sky-200">
+                      <div class="text-xs font-semibold text-sky-700 mb-2 uppercase tracking-wide">Shared Data Columns</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let col of selectedFileData[metricId].data.shared_data_columns"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-sky-300 text-sky-700">
+                          {{ col }}
                         </span>
                       </div>
                     </div>
@@ -911,71 +987,6 @@ interface FileMetricsData {
                     </div>
                   </div>
 
-                  <!-- SCPP (Package-level Structural Coupling) -->
-                  <div *ngIf="metricId === 'scpp'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-                        <div class="text-xs font-semibold text-orange-600 mb-1">SCPP SCORE</div>
-                        <div class="text-2xl font-bold text-orange-700" [ngClass]="{'text-lg': selectedFileData[metricId].data.scpp === undefined || selectedFileData[metricId].data.scpp === null}">
-                          {{ selectedFileData[metricId].data.scpp !== undefined && selectedFileData[metricId].data.scpp !== null ? (selectedFileData[metricId].data.scpp * 10).toFixed(1) : 'Not Applicable' }}
-                        </div>
-                        <div class="text-xs text-orange-600 mt-1" *ngIf="selectedFileData[metricId].data.scpp !== undefined && selectedFileData[metricId].data.scpp !== null">/ 10 (lower is better)</div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">ROOT NODES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_nodes || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-red-50 to-red-100 rounded-lg p-4 border border-red-200">
-                        <div class="text-xs font-semibold text-red-600 mb-1">SHARED RESOURCES</div>
-                        <div class="text-2xl font-bold text-red-700">
-                          {{ selectedFileData[metricId].data.n_shared || 0 }}
-                        </div>
-                        <div class="text-xs text-red-600 mt-1">of {{ selectedFileData[metricId].data.n_pairs || 0 }} pairs</div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">GROUPS</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.n_groups || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">ISOLATED NODES</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.isolated_nodes?.length || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div *ngIf="selectedFileData[metricId].data.connections?.length > 0"
-                         class="bg-gradient-to-r from-red-50 to-orange-50 rounded-lg p-4 border border-red-200 max-h-64 overflow-y-auto">
-                      <div class="text-xs font-semibold text-red-700 mb-3 uppercase tracking-wide">Shared Resource Pairs</div>
-                      <div class="space-y-2">
-                        <div *ngFor="let conn of selectedFileData[metricId].data.connections" 
-                             class="p-2 bg-white rounded border border-gray-200">
-                          <div class="flex items-center gap-3 mb-1">
-                            <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_a }}</span>
-                            <span class="text-gray-400">↔</span>
-                            <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_b }}</span>
-                          </div>
-                          <div class="flex flex-wrap gap-1 mt-1">
-                            <span *ngFor="let res of conn.shared_resources"
-                                  class="px-2 py-0.5 text-xs font-mono rounded bg-red-50 border border-red-200 text-red-700">
-                              {{ res }}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
                   <!-- CCPP (Package-level Conceptual Cohesion) -->
                   <div *ngIf="metricId === 'ccpp'" class="space-y-4">
                     <!-- CCP_i Formula Breakdown: single source of truth for the cohesion
@@ -1116,8 +1127,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         this.processFCPMMetric(metric as FCPMResult, metricName, category);
       } else if (metricId === 'fcpp') {
         this.processFCPPMetric(metric as FCPPResult, metricName, category);
-      } else if (metricId === 'scpp') {
-        this.processSCPPMetric(metric as SCPPResult, metricName, category);
       } else if (metricId === 'ccpp') {
         this.processCCPPMetric(metric as CCPPResult, metricName, category);
       }
@@ -1421,64 +1430,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         category,
         data: packageData,
         score: packageData.fcpp !== undefined && packageData.fcpp !== null ? packageData.fcpp * 10 : undefined,
-        severity,
-        messages,
-        detailedMessages
-      });
-    });
-  }
-
-  processSCPPMetric(metric: SCPPResult, metricName: string, category: string): void {
-    Object.entries(metric.details?.packages || {}).forEach(([packagePath, packageData]) => {
-      const messages: string[] = [];
-      const detailedMessages: DetailedMessage[] = [];
-      let severity: 'error' | 'warning' | 'info' | 'success' = 'info';
-
-      // Get messages from metric.messages.by_package
-      const packageMessages = (metric.messages as any)?.by_package?.[packagePath] || [];
-
-      packageMessages.forEach((msg: any) => {
-        detailedMessages.push({
-          diagnosis: msg.diagnosis || '',
-          recommendation: msg.recommendation || '',
-          severity: msg.severity || 'info'
-        });
-
-        messages.push(`${msg.diagnosis || ''} ${msg.recommendation || ''}`.trim());
-
-        if (msg.severity === 'critical') {
-          severity = 'error';
-        } else if (msg.severity === 'warning' && severity !== 'error') {
-          severity = 'warning';
-        }
-      });
-
-      // Fallback to score-based assessment if no messages
-      if (messages.length === 0) {
-        if (packageData.cohesion_level === 'not_applicable' || packageData.scpp === null || packageData.scpp === undefined) {
-          severity = 'info';
-          messages.push('SCPP is not applicable for this package');
-        } else if (packageData.scpp >= 0.8) {
-          severity = 'success';
-          messages.push('Excellent structural coupling - Minimal shared resources');
-        } else if (packageData.scpp >= 0.6) {
-          severity = 'info';
-          messages.push('Good structural coupling - Acceptable resource sharing');
-        } else if (packageData.scpp >= 0.4) {
-          severity = 'warning';
-          messages.push('Moderate coupling - Consider reducing shared dependencies');
-        } else {
-          severity = 'error';
-          messages.push('High coupling - Package has excessive shared resources');
-        }
-      }
-
-      // Use registerMetric to handle all path variations
-      this.registerMetric(packagePath, 'scpp', {
-        metricName,
-        category,
-        data: packageData,
-        score: packageData.scpp !== undefined && packageData.scpp !== null ? packageData.scpp * 10 : undefined,
         severity,
         messages,
         detailedMessages
@@ -1798,7 +1749,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   getTotalPackages(): number {
     for (const metric of this.allMetrics) {
-      if (metric.analyzer_id === 'fcpp' || metric.analyzer_id === 'scpp' || metric.analyzer_id === 'ccpp') {
+      if (metric.analyzer_id === 'fcpp' || metric.analyzer_id === 'ccpp') {
         const packages = (metric as any).details?.packages;
         if (packages) return Object.keys(packages).length;
       }
