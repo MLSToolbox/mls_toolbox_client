@@ -62,7 +62,7 @@ interface FileMetricsData {
           </button>
           
           <h3 class="text-sm font-bold text-gray-900 mb-1">Project Structure</h3>
-          <p class="text-xs text-gray-600">Click on any file to see metrics</p>
+          <p class="text-xs text-gray-600">Click on any module to see metrics</p>
         </div>
         
         <div class="flex-1 overflow-y-auto p-4">
@@ -102,7 +102,7 @@ interface FileMetricsData {
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
             </svg>
             <div>
-              <p class="font-medium">{{ syntaxErrorFiles.length }} file(s) excluded from detailed metrics due to a syntax error</p>
+              <p class="font-medium">{{ syntaxErrorFiles.length }} module(s) excluded from detailed metrics due to a syntax error</p>
               <p class="text-xs text-red-700 mt-1 font-mono">{{ syntaxErrorFiles.join(', ') }}</p>
             </div>
           </div>
@@ -114,12 +114,12 @@ interface FileMetricsData {
               </svg>
             </div>
             <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Analysis Results Ready</h2>
-            <p class="text-gray-600 mb-6">Select a file or folder from the tree to view detailed metrics</p>
-            
+            <p class="text-gray-600 mb-6">Select a module or folder from the tree to view detailed metrics</p>
+
             <div class="grid grid-cols-2 gap-4 max-w-md mx-auto">
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalFiles() }}</div>
-                <div class="text-xs text-gray-600 mt-1">Files Analizados</div>
+                <div class="text-xs text-gray-600 mt-1">Modules Analizados</div>
               </div>
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalPackages() }}</div>
@@ -147,8 +147,8 @@ interface FileMetricsData {
               <svg class="w-12 h-12 mx-auto mb-3 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
               </svg>
-              <p class="text-yellow-800 font-medium">No metrics data available for this {{ selectedNodeType }}</p>
-              <p class="text-yellow-700 text-sm mt-1">This {{ selectedNodeType }} was not analyzed or does not contain Python files</p>
+              <p class="text-yellow-800 font-medium">No metrics data available for this {{ selectedNodeType === 'file' ? 'module' : 'folder' }}</p>
+              <p class="text-yellow-700 text-sm mt-1">This {{ selectedNodeType === 'file' ? 'module' : 'folder' }} was not analyzed or does not contain Python modules</p>
             </div>
 
 
@@ -216,7 +216,7 @@ interface FileMetricsData {
                              'from-red-500 to-red-700': getCohesionLevel(metricId) === 'very_low',
                              'from-gray-600 to-gray-800': getCohesionLevel(metricId) === 'not_applicable' || getCohesionLevel(metricId) === 'non_ml_file' || getCohesionLevel(metricId) === 'non_ml_package' || getCohesionLevel(metricId) === 'small_file' || getCohesionLevel(metricId) === 'no_class'
                            }">
-                        {{ getCohesionLevel(metricId)?.replace('_', ' ') }}
+                        {{ getCohesionLevel(metricId)?.replace('_', ' ')?.replace('file', 'module') }}
                       </div>
                     </div>
                   </div>
@@ -434,13 +434,13 @@ interface FileMetricsData {
                         No package-level {{ metricId.toUpperCase() }} result for this folder
                       </div>
                       <p class="text-sm text-blue-900">
-                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} file(s) found underneath it.
+                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} module(s) found underneath it.
                       </p>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       <div *ngFor="let entry of getCohesionCountEntries(selectedFileData[metricId].data.cohesion_counts)"
                            class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
-                        <div class="text-xs font-semibold text-gray-600 capitalize">{{ entry.label.replace('_', ' ') }}</div>
+                        <div class="text-xs font-semibold text-gray-600 capitalize">{{ entry.label.replace('_', ' ').replace('file', 'module') }}</div>
                         <div class="text-xl font-bold text-gray-800">{{ entry.count }}</div>
                       </div>
                     </div>
@@ -448,14 +448,14 @@ interface FileMetricsData {
                       <table class="min-w-full text-xs">
                         <thead class="bg-gray-50">
                           <tr>
-                            <th class="px-3 py-2 text-left font-semibold text-gray-600">File</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Module</th>
                             <th class="px-3 py-2 text-left font-semibold text-gray-600">Cohesion Level</th>
                           </tr>
                         </thead>
                         <tbody>
                           <tr *ngFor="let file of selectedFileData[metricId].data.files" class="border-t border-gray-100">
                             <td class="px-3 py-2 font-mono text-gray-700">{{ file.path }}</td>
-                            <td class="px-3 py-2 text-gray-700 capitalize">{{ (file.cohesion_level || 'N/A').replace('_', ' ') }}</td>
+                            <td class="px-3 py-2 text-gray-700 capitalize">{{ (file.cohesion_level || 'N/A').replace('_', ' ').replace('file', 'module') }}</td>
                           </tr>
                         </tbody>
                       </table>
@@ -496,7 +496,7 @@ interface FileMetricsData {
                           <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.mpc ? 'text-red-700' : 'text-green-700'">
                             {{ selectedFileData[metricId].data.mpc ? 'Yes' : 'No' }}
                           </div>
-                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.is_script_file ? 'Script file' : 'Structured file' }}</div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.is_script_file ? 'Script module' : 'Structured module' }}</div>
                         </div>
                       </div>
                     </div>
@@ -504,7 +504,7 @@ interface FileMetricsData {
                     <!-- NLOC: informational only per the paper, never affects ccp_level -->
                     <div class="bg-gray-50 rounded-lg px-4 py-3 border border-gray-200 flex items-center justify-between">
                       <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                        File Size (NLOC) <span class="font-normal normal-case text-gray-400">· informational, doesn't affect the level</span>
+                        Module Size (NLOC) <span class="font-normal normal-case text-gray-400">· informational, doesn't affect the level</span>
                       </div>
                       <div class="text-right">
                         <div class="text-lg font-bold text-gray-700">{{ selectedFileData[metricId].data.nloc || 0 }}</div>
@@ -545,7 +545,7 @@ interface FileMetricsData {
                         </svg>
                         <div class="flex-1">
                           <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Non-ML Keywords Detected</div>
-                          <p class="text-xs text-red-800 mb-2">This file contains non-ML code, which affects cohesion:</p>
+                          <p class="text-xs text-red-800 mb-2">This module contains non-ML code, which affects cohesion:</p>
                           <div class="flex flex-wrap gap-2">
                             <span *ngFor="let keyword of selectedFileData[metricId].data.non_ml_keywords_found"
                                   class="px-2 py-1 text-xs font-medium rounded bg-white border border-red-300 text-red-700">
@@ -814,7 +814,7 @@ interface FileMetricsData {
                         </svg>
                         <div class="flex-1">
                           <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Disconnected Methods ({{ selectedFileData[metricId].data.n_disconnected_methods }})</div>
-                          <p class="text-xs text-red-800 mb-2">These methods are not called by any other method in the file:</p>
+                          <p class="text-xs text-red-800 mb-2">These methods are not called by any other method in the module:</p>
                           <div class="flex flex-wrap gap-2">
                             <span *ngFor="let method of selectedFileData[metricId].data.disconnected_methods"
                                   class="px-2 py-1 text-xs font-mono rounded bg-white border border-red-300 text-red-700">
@@ -1191,7 +1191,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           messages.push('Very low cohesion - Multiple phases with non-ML code, critical refactoring needed');
         } else if (fileData.cohesion_level === 'non_ml_file') {
           severity = 'info';
-          messages.push('Non-ML file detected');
+          messages.push('Non-ML module detected');
         }
       }
 
@@ -1275,7 +1275,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           messages.push('Very low structural cohesion - Critical refactoring needed');
         } else if (fileData.cohesion_level === 'not_applicable') {
           severity = 'info';
-          messages.push('SCPM not applicable (single method file)');
+          messages.push('SCPM not applicable (single method module)');
         }
       }
 
@@ -1350,7 +1350,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           messages.push('Very low functional cohesion - Critical refactoring needed');
         } else if (fileData.cohesion_level === 'not_applicable') {
           severity = 'info';
-          messages.push('FCPM not applicable (single method file)');
+          messages.push('FCPM not applicable (single method module)');
         }
       }
 
@@ -1687,7 +1687,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           })),
         },
         severity,
-        messages: [`${entries.length} file(s) under this folder have ${metricId.toUpperCase()} data.`],
+        messages: [`${entries.length} module(s) under this folder have ${metricId.toUpperCase()} data.`],
         detailedMessages: [],
       };
     }
