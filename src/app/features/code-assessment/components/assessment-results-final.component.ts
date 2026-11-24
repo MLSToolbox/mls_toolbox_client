@@ -470,7 +470,7 @@ interface FileMetricsData {
                     <div *ngIf="selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined"
                          class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
                       <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
-                        CCP_m = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.ccp_level }} / 5
+                        CCPM = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.ccp_level }} / 5
                       </div>
                       <div class="grid grid-cols-3 gap-3">
                         <div class="rounded-lg p-3 border text-center"
@@ -998,7 +998,7 @@ interface FileMetricsData {
                     <div *ngIf="selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined"
                          class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
                       <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
-                        CCP_p = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.metrics?.ccp_level }} / 5
+                        CCPP = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.metrics?.ccp_level }} / 5
                       </div>
                       <div class="grid grid-cols-3 gap-3">
                         <div class="rounded-lg p-3 border text-center"
