@@ -20,7 +20,7 @@ import { StageEditorCoordinatorService } from '../services/stage-editor-coordina
             <h2 class="text-xl font-bold text-gray-900">Validate Pipeline</h2>
           </div>
           <p class="text-sm text-gray-600 mt-2">
-            Review the pipeline stages detected for each file before running the analysis. Hover a stage tag to see why it was detected. Mixed content detection can produce false positives - use Edit to correct it per file.
+            Review the pipeline stages detected for each module before running the analysis. Hover a stage tag to see why it was detected. Mixed content detection can produce false positives - use Edit to correct it per module.
           </p>
         </div>
 
@@ -30,7 +30,7 @@ import { StageEditorCoordinatorService } from '../services/stage-editor-coordina
             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
             </svg>
-            <span><strong>{{ filesWithStagesCount }}</strong> of <strong>{{ totalFilesAnalyzed }}</strong> files have a detected stage</span>
+            <span><strong>{{ filesWithStagesCount }}</strong> of <strong>{{ totalFilesAnalyzed }}</strong> modules have a detected stage</span>
           </div>
           <div
             *ngIf="syntaxErrorFiles.length > 0"
@@ -40,7 +40,7 @@ import { StageEditorCoordinatorService } from '../services/stage-editor-coordina
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
             </svg>
             <span>
-              <strong>{{ syntaxErrorFiles.length }}</strong> file(s) with a syntax error: detailed cohesion/structure metrics won't be available for them, but file name and keyword evidence is still used where possible.
+              <strong>{{ syntaxErrorFiles.length }}</strong> module(s) with a syntax error: detailed cohesion/structure metrics won't be available for them, but module name and keyword evidence is still used where possible.
               <span class="block mt-1 font-mono text-xs text-red-700">{{ syntaxErrorFiles.join(', ') }}</span>
             </span>
           </div>
@@ -120,7 +120,7 @@ import { StageEditorCoordinatorService } from '../services/stage-editor-coordina
             </button>
           </div>
           <p *ngIf="!hasAnalyzableFiles" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
-            Assign at least one valid stage to a file before continuing.
+            Assign at least one valid stage to a module before continuing.
           </p>
         </div>
       </div>
@@ -143,15 +143,15 @@ import { StageEditorCoordinatorService } from '../services/stage-editor-coordina
 
         <div class="px-6 py-4 space-y-3">
           <div class="flex items-center justify-between text-sm">
-            <span class="text-gray-600">Files with a stage assigned</span>
+            <span class="text-gray-600">Modules with a stage assigned</span>
             <span class="font-semibold text-gray-900">{{ filesWithStagesCount }}</span>
           </div>
           <div class="flex items-center justify-between text-sm" *ngIf="filesWithoutStageCount > 0">
-            <span class="text-gray-600">Files without a stage (will be skipped)</span>
+            <span class="text-gray-600">Modules without a stage (will be skipped)</span>
             <span class="font-semibold text-amber-700">{{ filesWithoutStageCount }}</span>
           </div>
           <div class="flex items-center justify-between text-sm" *ngIf="syntaxErrorFiles.length > 0">
-            <span class="text-gray-600">Files with a syntax error</span>
+            <span class="text-gray-600">Modules with a syntax error</span>
             <span class="font-semibold text-red-700">{{ syntaxErrorFiles.length }}</span>
           </div>
         </div>
@@ -362,7 +362,7 @@ export class AssessmentStageValidationComponent {
         <span
           *ngIf="!isDirectory && node.valid_syntax === false"
           class="px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 rounded flex-shrink-0"
-          title="Syntax error: detailed cohesion/structure metrics are unavailable for this file. Name and keyword evidence is still used for stage detection."
+          title="Syntax error: detailed cohesion/structure metrics are unavailable for this module. Name and keyword evidence is still used for stage detection."
         >
           Invalid Syntax
         </span>
@@ -665,7 +665,7 @@ export class TreeNodeComponent {
   private describeEvidence(evidence: { method: string; value: string }): string {
     switch (evidence.method) {
       case 'filename':
-        return `file name contains "${evidence.value}"`;
+        return `module name contains "${evidence.value}"`;
       case 'keyword':
         return `code contains "${evidence.value}"`;
       case 'import':
