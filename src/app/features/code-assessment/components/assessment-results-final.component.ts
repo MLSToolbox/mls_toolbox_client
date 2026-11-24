@@ -118,11 +118,11 @@ interface FileMetricsData {
             <div class="grid grid-cols-2 gap-4 max-w-md mx-auto">
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalFiles() }}</div>
-                <div class="text-xs text-gray-600 mt-1">Modules Analizados</div>
+                <div class="text-xs text-gray-600 mt-1">Modules Analyzed</div>
               </div>
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalPackages() }}</div>
-                <div class="text-xs text-gray-600 mt-1">Packages Analizados</div>
+                <div class="text-xs text-gray-600 mt-1">Packages Analyzed</div>
               </div>
             </div>
           </div>
