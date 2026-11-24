@@ -1123,10 +1123,12 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         this.processCCPMMetric(metric as CCPMResult, metricName, category);
       } else if (metricId === 'scpm') {
         this.processSCPMMetric(metric as SCPMResult, metricName, category);
-      } else if (metricId === 'fcpm') {
-        this.processFCPMMetric(metric as FCPMResult, metricName, category);
-      } else if (metricId === 'fcpp') {
-        this.processFCPPMetric(metric as FCPPResult, metricName, category);
+      // FCPM temporarily disabled for modules - keeping only CCPM/SCPM. Uncomment to restore.
+      // } else if (metricId === 'fcpm') {
+      //   this.processFCPMMetric(metric as FCPMResult, metricName, category);
+      // FCPP temporarily disabled for packages - keeping only CCPP. Uncomment to restore.
+      // } else if (metricId === 'fcpp') {
+      //   this.processFCPPMetric(metric as FCPPResult, metricName, category);
       } else if (metricId === 'ccpp') {
         this.processCCPPMetric(metric as CCPPResult, metricName, category);
       }
