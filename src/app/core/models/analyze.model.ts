@@ -166,6 +166,9 @@ export interface SCPMFileResult {
   n_possible_pairs: number;
   n_shared_pairs: number;
   shared_pairs: [string, string][];
+  // Which of the 5 relation types (abbreviated MV/MF/ML/MC/MD) connect each
+  // shared_pairs[i] - same index, not a separate lookup.
+  shared_pairs_relations: string[][];
   // M_v: shared class attribute / module-level variable
   shared_variable_count: number;
   shared_vars: string[];
@@ -192,6 +195,31 @@ export interface SCPMFileResult {
   n_components: number;
   n_disconnected_methods: number;
   disconnected_methods: string[];
+  // Pre-rework SCPM (direct variable/file sharing only, no per-type closure,
+  // no library calls/config/data columns) - kept for the "Compare with
+  // previous version" view, not used for the module's actual score.
+  legacy: SCPMLegacyFileResult;
+}
+
+export interface SCPMLegacyFileResult {
+  scpm: number | null;
+  n_methods: number;
+  n_possible_pairs: number;
+  n_shared_pairs: number;
+  shared_pairs: [string, string][];
+  shared_variable_count: number;
+  shared_vars: string[];
+  shared_file_count: number;
+  shared_files: string[];
+  shared_type: 'class_attributes' | 'global_variables' | 'files' | 'mixed' | null;
+  breakdown: {
+    pairs_via_variables: number;
+    pairs_via_files: number;
+  };
+  cohesion_level: 'very_high' | 'high' | 'medium' | 'low' | 'very_low' | 'not_applicable';
+  n_components: number;
+  n_disconnected_methods: number;
+  disconnected_methods: string[];
 }
 
 export interface SCPMSummary {
@@ -206,91 +234,9 @@ export interface SCPMSummary {
   modules_with_multiple_components: number;
 }
 
-export interface FCPMResult extends AnalysisResult {
-  messages: FCPMMessage[] | { by_file: { [filePath: string]: FCPMMessage[] } };
-  details: {
-    files: { [filePath: string]: FCPMFileResult };
-    summary: FCPMSummary;
-  };
-}
-
-export interface FCPMMessage {
-  file: string;
-  severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
-  diagnosis: string;
-  recommendation: string | null;
-  rule_id?: number;
-}
-
-export interface FCPMFileResult {
-  fcpm: number | null;
-  n_methods: number;
-  n_possible_pairs: number;
-  n_connected_pairs: number;
-  connected_pairs: [string, string][];
-  call_graph: { [method: string]: string[] };
-  breakdown: {
-    direct_invocations: number;
-    indirect_invocations: number;
-  };
-  cohesion_level: 'very_high' | 'high' | 'moderate' | 'low' | 'very_low' | 'not_applicable';
-  n_components: number;
-  n_disconnected_methods: number;
-  disconnected_methods: string[];
-}
-
-export interface FCPMSummary {
-  total_files: number;
-  very_high_cohesion: number;
-  high_cohesion: number;
-  moderate_cohesion: number;
-  low_cohesion: number;
-  very_low_cohesion: number;
-  single_method_files: number;
-  average_fcpm: number;
-}
-
 // ===========================
 // PACKAGE-LEVEL METRICS
 // ===========================
-
-export interface FCPPResult extends AnalysisResult {
-  details?: {
-    summary?: {
-      packages_analyzed?: number;
-      average_fcpp?: number;
-      avg_groups?: number;
-      avg_connections_ratio?: number;
-    };
-    packages?: {
-      [packagePath: string]: {
-        fcpp?: number ;
-        cohesion_level?: string;
-        n_nodes?: number;
-        connections_count?: number;
-        n_groups?: number;
-        groups?: Array<string[]>;
-        isolated_nodes?: string[];
-        nodes?: string[];
-        connections?: Array<{
-          node_a: string;
-          node_b: string;
-          type: string;
-          reason: string;
-        }>;
-      };
-    };
-  };
-  messages: {
-    by_package?: {
-      [packagePath: string]: Array<{
-        diagnosis?: string;
-        recommendation?: string;
-        severity?: 'critical' | 'warning' | 'info' | 'success';
-      }>;
-    };
-  };
-}
 
 export interface CCPPResult extends AnalysisResult {
   details?: {

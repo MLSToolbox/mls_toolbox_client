@@ -203,12 +203,17 @@ export class CodeAssessmentService {
     const analysisData: {
       analyzers: string[];
       pipeline_overrides?: RunAnalysisOptions['pipeline_overrides'];
+      scpm_overrides?: RunAnalysisOptions['scpm_overrides'];
     } = {
       analyzers: options.metrics
     };
 
     if (options.pipeline_overrides) {
       analysisData.pipeline_overrides = options.pipeline_overrides;
+    }
+
+    if (options.scpm_overrides) {
+      analysisData.scpm_overrides = options.scpm_overrides;
     }
 
     console.log('🔬 Sending analysis request:', analysisData);

@@ -51,7 +51,15 @@ export interface PipelineOverrides {
   mixed_content_overrides?: Record<string, boolean>;
 }
 
+export interface SCPMOverrides {
+  // Whether a function whose body is just "define a nested class and
+  // return it" (e.g. a model builder) should be excluded from SCPM's
+  // method count instead of counted alongside that class's own methods.
+  exclude_class_factory_functions: boolean;
+}
+
 export interface RunAnalysisOptions {
   metrics: string[];
   pipeline_overrides?: PipelineOverrides;
+  scpm_overrides?: SCPMOverrides;
 }

@@ -93,6 +93,25 @@ interface MetricType {
           </div>
         </div>
 
+        <div *ngIf="isScpmSelected" class="border-t border-gray-200 px-6 py-4 bg-gray-50">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              [checked]="excludeClassFactoryFunctions"
+              (change)="excludeClassFactoryFunctions = $any($event.target).checked"
+              class="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span>
+              <span class="block text-sm font-medium text-gray-900">
+                Exclude class-factory functions from SCPm
+              </span>
+              <span class="block text-xs text-gray-500 mt-0.5">
+                A function whose body only defines and returns a nested class (e.g. a model builder) won't be counted as its own method alongside that class's methods. Uncheck if you want it counted too.
+              </span>
+            </span>
+          </label>
+        </div>
+
         <div class="border-t border-gray-200 p-6">
           <div class="flex flex-col gap-3">
             <button
@@ -179,6 +198,9 @@ export class AssessmentStructureComponent implements OnInit {
   @Output() runAnalysis = new EventEmitter<RunAnalysisOptions>();
   @Output() back = new EventEmitter<void>();
 
+  // Matches the backend default in settings.ANALYZER_CONFIG['scpm'].
+  excludeClassFactoryFunctions = true;
+
   metricTypes: MetricType[] = [
     {
       id: "cohesion",
@@ -188,7 +210,7 @@ export class AssessmentStructureComponent implements OnInit {
       enabled: true,
       selected: false,
       config: {
-        metrics: ["ccpm", "scpm", "fcpm", "ccpp", "fcpp"],
+        metrics: ["ccpm", "scpm", "ccpp"],
       },
     },
     {
@@ -236,6 +258,11 @@ export class AssessmentStructureComponent implements OnInit {
     return Object.values(mergedStages).some((stages) => Array.isArray(stages) && stages.length > 0);
   }
 
+  get isScpmSelected(): boolean {
+    const selectedType = this.metricTypes.find((t) => t.selected);
+    return !!selectedType?.config.metrics.includes('scpm');
+  }
+
   selectType(type: MetricType): void {
     if (!type.enabled) return;
 
@@ -257,6 +284,12 @@ export class AssessmentStructureComponent implements OnInit {
           file_stages: this.getManualOverrides(),
           excluded_files: [],
           mixed_content_overrides: this.getManualMixedContentOverrides(),
+        };
+      }
+
+      if (selectedType.config.metrics.includes('scpm')) {
+        payload.scpm_overrides = {
+          exclude_class_factory_functions: this.excludeClassFactoryFunctions,
         };
       }
 

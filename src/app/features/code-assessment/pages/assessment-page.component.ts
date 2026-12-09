@@ -216,13 +216,13 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
   /**
    * Export results as CSV files packed into a ZIP archive.
    */
-  onExportResults(): void {
+  async onExportResults(): Promise<void> {
     if (!this.state.analysisResponse) {
       console.warn("No results to export");
       return;
     }
 
-    const exportArtifact = buildResultsCsvExportArtifact(
+    const exportArtifact = await buildResultsCsvExportArtifact(
       this.state.analysisResponse,
     );
     saveAs(exportArtifact.blob, exportArtifact.fileName);
