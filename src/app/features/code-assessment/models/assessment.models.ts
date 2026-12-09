@@ -26,6 +26,9 @@ export interface AssessmentState {
   isAnalyzing: boolean;
   error: AssessmentError | null;
   selectedMetrics: string[];
+  manualFileStages: Record<string, string[]>;
+  excludedFiles: string[];
+  manualMixedContentOverrides: Record<string, boolean>;
 }
 
 export interface AssessmentError {
@@ -36,36 +39,27 @@ export interface AssessmentError {
 
 export enum AssessmentStepEnum {
   UPLOAD = 1,
-  STRUCTURE = 2,
-  ANALYSIS = 3,
-  RESULTS = 4
-}
-
-export interface MetricOption {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  enabled: boolean;
-  selected: boolean;
-  formula?: string;
-  ideal_range?: {
-    min?: number | null;
-    max?: number | null;
-    optimal?: string;
-    acceptable?: string;
-    warning?: string;
-  };
-  interpretation?: { [key: string]: string };
-  references?: string[];
+  STAGE_VALIDATION = 2,
+  STRUCTURE = 3,
+  ANALYSIS = 4,
+  RESULTS = 5
 }
 
 export interface PipelineOverrides {
   file_stages: Record<string, string[]>;
   excluded_files: string[];
+  mixed_content_overrides?: Record<string, boolean>;
+}
+
+export interface SCPMOverrides {
+  // Whether a function whose body is just "define a nested class and
+  // return it" (e.g. a model builder) should be excluded from SCPM's
+  // method count instead of counted alongside that class's own methods.
+  exclude_class_factory_functions: boolean;
 }
 
 export interface RunAnalysisOptions {
   metrics: string[];
   pipeline_overrides?: PipelineOverrides;
+  scpm_overrides?: SCPMOverrides;
 }

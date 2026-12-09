@@ -26,7 +26,10 @@ export class CodeAssessmentService {
     isUploading: false,
     isAnalyzing: false,
     error: null,
-    selectedMetrics: []
+    selectedMetrics: [],
+    manualFileStages: {},
+    excludedFiles: [],
+    manualMixedContentOverrides: {}
   };
 
   private stateSubject = new BehaviorSubject<AssessmentState>(this.INITIAL_STATE);
@@ -128,7 +131,10 @@ export class CodeAssessmentService {
           this.updateState({
             sessionId: response.data.session_id,
             uploadResponse: response.data,
-            currentStep: AssessmentStepEnum.STRUCTURE,
+            currentStep: AssessmentStepEnum.STAGE_VALIDATION,
+            manualFileStages: {},
+            excludedFiles: [],
+            manualMixedContentOverrides: {},
             isUploading: false
           });
         } else {
@@ -150,6 +156,21 @@ export class CodeAssessmentService {
         return throwError(() => errorObj);
       })
     );
+  }
+
+  /**
+   * Confirm the pipeline stage validation step and advance to metric selection.
+   */
+  confirmPipelineValidation(
+    manualFileStages: { [key: string]: string[] },
+    manualMixedContentOverrides: { [key: string]: boolean } = {}
+  ): void {
+    this.updateState({
+      manualFileStages,
+      manualMixedContentOverrides,
+      currentStep: AssessmentStepEnum.STRUCTURE,
+      error: null
+    });
   }
 
   /**
@@ -182,12 +203,17 @@ export class CodeAssessmentService {
     const analysisData: {
       analyzers: string[];
       pipeline_overrides?: RunAnalysisOptions['pipeline_overrides'];
+      scpm_overrides?: RunAnalysisOptions['scpm_overrides'];
     } = {
       analyzers: options.metrics
     };
 
     if (options.pipeline_overrides) {
       analysisData.pipeline_overrides = options.pipeline_overrides;
+    }
+
+    if (options.scpm_overrides) {
+      analysisData.scpm_overrides = options.scpm_overrides;
     }
 
     console.log('🔬 Sending analysis request:', analysisData);
@@ -223,16 +249,42 @@ export class CodeAssessmentService {
   }
 
   /**
+   * Whether the user can jump directly to `step` right now, regardless of
+   * currentStep - i.e. whether that step's data already exists. ANALYSIS is
+   * a transient, auto-driven step (the spinner while /api/analyze is in
+   * flight) and is never a valid manual destination.
+   */
+  canNavigateToStep(step: AssessmentStepEnum): boolean {
+    const { sessionId, uploadResponse, analysisResponse } = this.currentState;
+
+    switch (step) {
+      case AssessmentStepEnum.UPLOAD:
+        return true;
+      case AssessmentStepEnum.STAGE_VALIDATION:
+      case AssessmentStepEnum.STRUCTURE:
+        return !!sessionId && !!uploadResponse;
+      case AssessmentStepEnum.ANALYSIS:
+        return false;
+      case AssessmentStepEnum.RESULTS:
+        return !!analysisResponse;
+      default:
+        return false;
+    }
+  }
+
+  /**
    * Navigate to specific step
    */
   setStep(step: AssessmentStepEnum): void {
-    const { sessionId } = this.currentState;
-
-    // Validate navigation
-    if (step > AssessmentStepEnum.UPLOAD && !sessionId) {
+    if (!this.canNavigateToStep(step)) {
+      const message = step === AssessmentStepEnum.RESULTS
+        ? 'Run an analysis first to see results'
+        : step === AssessmentStepEnum.ANALYSIS
+          ? 'Analysis cannot be navigated to directly'
+          : 'Please upload a file first';
       this.updateState({
         error: {
-          message: 'Please upload a file first',
+          message,
           code: 'NAVIGATION_ERROR'
         }
       });

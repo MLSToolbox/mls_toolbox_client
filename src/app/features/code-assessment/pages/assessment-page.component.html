@@ -1,52 +1,74 @@
 <!-- Main Content -->
-<div class="flex flex-col h-screen bg-gray-50">
-  <!-- Integrated Header with Stepper -->
-  <div class="flex-shrink-0 w-full py-4 px-4 border-b border-gray-200" style="background: linear-gradient(to bottom, #f8fafc 0%, #ffffff 100%);">
+<div class="flex flex-col bg-gray-50" [ngClass]="{ 'h-[calc(100vh-64px)]': state.currentStep === StepEnum.RESULTS }">
+  <!-- Integrated Header with Stepper. Sticky (not fixed) so it rides the
+       page's own scroll - once the global 64px app header scrolls out of
+       view, this takes its place at the top instead of adding a second,
+       independent scroll container. -->
+  <div class="sticky top-0 z-10 flex-shrink-0 w-full py-4 px-4 border-b border-gray-200" style="background: linear-gradient(to bottom, #f8fafc 0%, #ffffff 100%);">
     <div class="max-w-7xl mx-auto">
       <!-- Stepper -->
       <div class="max-w-4xl mx-auto">
-        <div class="flex items-center justify-between">
-          <ng-container *ngFor="let step of steps; let i = index; let last = last">
-            <div class="flex flex-col items-center relative group">
-              <div 
+        <div class="relative">
+          <!-- Progress track: a single continuous bar instead of per-segment
+               lines, so advancing reads as "how much is done" rather than a
+               row of switches flipping independently. The 10%/90% endpoints
+               line up with the center of the first/last circle because the
+               row below is a 5-equal-column grid (each circle centered in
+               its own 1/5), not a variable-width flex row. -->
+          <div class="absolute top-6 left-[10%] right-[10%] h-1 bg-gray-200 rounded-full"></div>
+          <div
+            class="absolute top-6 left-[10%] h-1 rounded-full transition-all duration-700 ease-out"
+            style="background: linear-gradient(90deg, rgb(0, 32, 96), rgb(0, 71, 171));"
+            [style.width.%]="getProgressWidthPercent()">
+          </div>
+
+          <div class="relative grid grid-cols-5">
+            <div
+              *ngFor="let step of steps"
+              class="flex flex-col items-center group"
+              [class.cursor-pointer]="canNavigateToStep(step.number)"
+              [class.cursor-not-allowed]="!canNavigateToStep(step.number) && step.number !== state.currentStep"
+              [attr.title]="step.number === state.currentStep ? null : (canNavigateToStep(step.number) ? 'Go to ' + step.label : null)"
+              (click)="canNavigateToStep(step.number) && onStepChange(step.number)">
+              <div
                 class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 relative"
                 [ngClass]="{
-                  'bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-xl shadow-blue-500/50 scale-110': step.number === state.currentStep,
-                  'bg-gradient-to-br from-green-400 to-green-600 text-white shadow-lg shadow-green-500/30': step.completed && step.number !== state.currentStep,
-                  'bg-white border-2 border-gray-300 text-gray-400': step.number > state.currentStep && !step.completed
-                }">
-                <span *ngIf="step.number === state.currentStep" 
-                      class="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-20"></span>
+                  'text-white': step.number === state.currentStep || (step.completed && step.number !== state.currentStep),
+                  'scale-110 shadow-xl': step.number === state.currentStep,
+                  'bg-gradient-to-br from-green-400 to-green-600 shadow-lg shadow-green-500/30': step.completed && step.number !== state.currentStep,
+                  'bg-white border-2 border-gray-300 text-gray-400': step.number > state.currentStep && !step.completed,
+                  'hover:scale-105': canNavigateToStep(step.number)
+                }"
+                [style.background]="step.number === state.currentStep ? 'linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 71, 171) 100%)' : null">
+                <span *ngIf="step.number === state.currentStep"
+                      class="absolute inset-0 rounded-full animate-ping opacity-20" style="background: rgb(0, 32, 96);"></span>
                 <span *ngIf="!step.completed || step.number === state.currentStep" class="relative z-10">{{ step.number }}</span>
-                <svg *ngIf="step.completed && step.number !== state.currentStep" 
+                <svg *ngIf="step.completed && step.number !== state.currentStep"
                      class="w-6 h-6 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
                 </svg>
               </div>
-              <span 
+              <span
                 class="text-xs font-semibold text-center mt-2 transition-all duration-300 max-w-[80px]"
                 [ngClass]="{
-                  'text-blue-700 scale-105': step.number === state.currentStep,
+                  'scale-105': step.number === state.currentStep,
                   'text-green-600': step.completed && step.number !== state.currentStep,
                   'text-gray-400': step.number > state.currentStep && !step.completed
-                }">
+                }"
+                [style.color]="step.number === state.currentStep ? 'rgb(0, 32, 96)' : null">
                 {{ step.label }}
               </span>
             </div>
-            <div *ngIf="!last" class="flex-1 h-1 mx-3 rounded-full transition-all duration-500"
-                 [ngClass]="{
-                   'bg-gradient-to-r from-blue-500 to-blue-600': step.completed,
-                   'bg-gray-200': !step.completed
-                 }">
-            </div>
-          </ng-container>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Content Area - Flex 1 to fill remaining space -->
-  <div class="flex-1 flex flex-col overflow-hidden">
+  <!-- Content Area. Only Results needs a fixed, scroll-contained height for
+       its split sidebar/detail panel layout - the other steps flow with the
+       page's own scroll. -->
+  <div class="flex flex-col" [class.flex-1]="state.currentStep === StepEnum.RESULTS" [class.overflow-hidden]="state.currentStep === StepEnum.RESULTS">
     <!-- Error Alert (Global) -->
     <div *ngIf="state.error as error" class="flex-shrink-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
       <div class="bg-red-50 border border-red-200 rounded-lg p-4">
@@ -72,7 +94,7 @@
     </div>
 
     <!-- Step 1: Upload -->
-    <div *ngIf="state.currentStep === StepEnum.UPLOAD" class="flex-1 flex items-center justify-center bg-gray-50 overflow-auto">
+    <div *ngIf="state.currentStep === StepEnum.UPLOAD" class="bg-gray-50">
       <app-assessment-upload
         [uploadedFileName]="state.uploadedFile?.name || null"
         [isUploading]="state.isUploading"
@@ -83,19 +105,31 @@
       </app-assessment-upload>
     </div>
 
-    <!-- Step 2: Project Structure & Metrics Selection -->
-    <div *ngIf="state.currentStep === StepEnum.STRUCTURE" class="flex-1 bg-gray-50 overflow-auto">
-      <app-assessment-structure
+    <!-- Step 2: Pipeline Stage Validation -->
+    <div *ngIf="state.currentStep === StepEnum.STAGE_VALIDATION" class="bg-gray-50">
+      <app-assessment-stage-validation
         [projectStructure]="state.uploadResponse?.tree_structure || null"
         [autoDetectedPipeline]="state.uploadResponse?.auto_detected_pipeline || null"
+        (confirmed)="onStageValidationConfirmed($event)"
+        (back)="onBackToUpload()">
+      </app-assessment-stage-validation>
+    </div>
+
+    <!-- Step 3: Metrics Selection -->
+    <div *ngIf="state.currentStep === StepEnum.STRUCTURE" class="bg-gray-50">
+      <app-assessment-structure
+        [autoDetectedPipeline]="state.uploadResponse?.auto_detected_pipeline || null"
+        [manualFileStages]="state.manualFileStages"
+        [manualMixedContentOverrides]="state.manualMixedContentOverrides"
         [isAnalyzing]="state.isAnalyzing"
         (runAnalysis)="onRunAnalysis($event)"
-        (back)="onBackToUpload()">
+        (back)="onBackToStageValidation()">
       </app-assessment-structure>
     </div>
     
-    <!-- Step 3: Analysis -->
-    <div *ngIf="state.currentStep === StepEnum.ANALYSIS" class="flex-1 flex items-center justify-center bg-gray-50 overflow-auto">
+    <!-- Step 4: Analysis -->
+    <div *ngIf="state.currentStep === StepEnum.ANALYSIS" class="bg-gray-50">
+      <div class="min-h-[70vh] flex items-center justify-center">
       <div class="text-center max-w-md px-8">
         <div class="mb-6">
           <div class="w-24 h-24 mx-auto rounded-full bg-blue-100 flex items-center justify-center">
@@ -115,13 +149,15 @@
           </p>
         </div>
       </div>
+      </div>
     </div>
 
-    <!-- Step 4: Results -->
+    <!-- Step 5: Results -->
     <div *ngIf="state.currentStep === StepEnum.RESULTS" class="flex-1 bg-gray-50 overflow-hidden">
       <app-assessment-results-final
         [results]="state.analysisResponse"
         [projectStructure]="state.uploadResponse?.tree_structure || null"
+        [autoDetectedPipeline]="state.uploadResponse?.auto_detected_pipeline || null"
         (newAnalysis)="onResetAssessment()"
         (exportResults)="onExportResults()">
       </app-assessment-results-final>

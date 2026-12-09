@@ -1,8 +1,14 @@
+import JSZip from "jszip";
 import { AnalyzeResponse, AnalysisResult } from "@app/core/models";
+import { PACKAGE_METRICS } from "./metric-groups.const";
 
-type Severity = "error" | "warning" | "info" | "success";
 type CsvValue = string | number | boolean | null | undefined;
 type CsvRow = Record<string, CsvValue>;
+
+interface CsvColumn {
+  key: string;
+  label: string;
+}
 
 interface ExportArtifact {
   blob: Blob;
@@ -12,8 +18,6 @@ interface ExportArtifact {
 interface MessageEntry {
   diagnosis?: string;
   recommendation?: string;
-  severity?: string;
-  rule_id?: number;
 }
 
 interface GroupedMessages {
@@ -34,61 +38,72 @@ interface OverviewCsvRow extends CsvRow {
   has_details: boolean;
 }
 
+// One row per file: CCPM (conceptual, 1-5 scale) and SCPM (structural, 0-1
+// scale) are merged side by side instead of one row per (file, metric) -
+// every file is analyzed by both, so splitting them used to produce two
+// rows per file, each with half its columns empty.
 interface ModuleMetricCsvRow extends CsvRow {
   session_id: string;
-  metric_id: string;
-  metric_name: string;
   file_path: string;
-  cohesion_level: string;
-  score_0_10: number | undefined;
+  // CCPM - Conceptual Cohesion (1-5 scale, like the UI's "X / 5")
+  ccpm_score: number | undefined;
+  ccpm_cohesion_level: string;
+  multi_phase: string;
+  multi_stage: string;
+  mixed_content: string;
   nloc: number | undefined;
-  n_methods: number | undefined;
-  n_possible_pairs: number | undefined;
-  n_shared_pairs: number | undefined;
-  n_connected_pairs: number | undefined;
-  n_components: number | undefined;
-  shared_variable_count: number | undefined;
-  shared_file_count: number | undefined;
-  is_script_file: boolean | undefined;
-  ml_content_only: boolean | undefined;
-  stages_detected: string;
-  phases_detected: string;
+  is_script_file: string;
+  ml_content_only: string;
+  pipeline_stages: string;
+  pipeline_phases: string;
+  ccpm_diagnosis: string;
+  ccpm_recommendation: string;
+  // SCPM - Structural Cohesion (0-1 raw ratio, like the UI's percentage)
+  scpm_score: number | undefined;
+  scpm_cohesion_level: string;
+  methods: number | undefined;
+  possible_pairs: number | undefined;
+  shared_pairs_count: number | undefined;
+  shared_pairs: string;
   disconnected_methods_count: number | undefined;
+  shared_variables: number | undefined;
+  shared_files: number | undefined;
+  shared_library_calls: number | undefined;
+  shared_config_keys: number | undefined;
+  shared_data_columns: number | undefined;
+  pairs_via_variables: number | undefined;
+  pairs_via_files: number | undefined;
+  pairs_via_library_calls: number | undefined;
+  pairs_via_config: number | undefined;
+  pairs_via_data_columns: number | undefined;
+  scpm_diagnosis: string;
+  scpm_recommendation: string;
+  // Pre-rework SCPM (direct variable/file sharing only, no per-type
+  // closure, no library calls/config/data columns) - kept for comparison
+  // against the current LCC+_ML formula above.
+  legacy_scpm_score: number | undefined;
 }
 
+// CCPP - Conceptual Cohesion of Pipeline Packages (1-5 scale, like the UI's
+// "X / 5"). The old n_nodes/connections_count/n_groups/n_pairs/n_shared/
+// isolated_nodes columns were FCPP-only fields that never applied to CCPP -
+// they were always empty here even before FCPP was removed.
 interface PackageMetricCsvRow extends CsvRow {
   session_id: string;
-  metric_id: string;
-  metric_name: string;
   package_path: string;
-  score_0_10: number | undefined;
+  ccpp_score: number | undefined;
   cohesion_level: string;
+  multi_phase: string;
+  multi_stage: string;
+  mixed_content: string;
   total_modules: number | undefined;
   ml_modules: number | undefined;
-  n_nodes: number | undefined;
-  connections_count: number | undefined;
-  n_groups: number | undefined;
-  n_pairs: number | undefined;
-  n_shared: number | undefined;
-  isolated_nodes_count: number | undefined;
-  needs_refactoring: boolean | undefined;
-  stages_detected: string;
-  phases_detected: string;
-}
-
-interface IssueCsvRow extends CsvRow {
-  session_id: string;
-  metric_id: string;
-  entity_type: "file" | "package";
-  entity_path: string;
-  severity: Severity;
-  rule_id: number | undefined;
+  needs_refactoring: string;
+  pipeline_stages: string;
+  pipeline_phases: string;
   diagnosis: string;
   recommendation: string;
 }
-
-const MODULE_METRICS = new Set(["ccpm", "scpm", "fcpm"]);
-const PACKAGE_METRICS = new Set(["fcpp", "scpp", "ccpp"]);
 
 const OVERVIEW_HEADERS = [
   "session_id",
@@ -102,69 +117,68 @@ const OVERVIEW_HEADERS = [
   "has_details",
 ];
 
-const MODULE_HEADERS = [
-  "session_id",
-  "metric_id",
-  "metric_name",
-  "file_path",
-  "cohesion_level",
-  "score_0_10",
-  "nloc",
-  "n_methods",
-  "n_possible_pairs",
-  "n_shared_pairs",
-  "n_connected_pairs",
-  "n_components",
-  "shared_variable_count",
-  "shared_file_count",
-  "is_script_file",
-  "ml_content_only",
-  "stages_detected",
-  "phases_detected",
-  "disconnected_methods_count",
+const MODULE_COLUMNS: CsvColumn[] = [
+  { key: "session_id", label: "Session Id" },
+  { key: "file_path", label: "File Path" },
+  { key: "ccpm_score", label: "CCPm Score (1-5)" },
+  { key: "ccpm_cohesion_level", label: "CCPm Cohesion Level" },
+  { key: "multi_phase", label: "Multi-Phase (MP)" },
+  { key: "multi_stage", label: "Multi-Stage (MS)" },
+  { key: "mixed_content", label: "Mixed Content (MPC)" },
+  { key: "nloc", label: "NLOC" },
+  { key: "is_script_file", label: "Is Script File" },
+  { key: "ml_content_only", label: "ML Content Only" },
+  { key: "pipeline_stages", label: "Pipeline Stages" },
+  { key: "pipeline_phases", label: "Pipeline Phases" },
+  { key: "ccpm_diagnosis", label: "CCPm Diagnosis" },
+  { key: "ccpm_recommendation", label: "CCPm Recommendation" },
+  { key: "scpm_score", label: "SCPm Score (0-1)" },
+  { key: "scpm_cohesion_level", label: "SCPm Cohesion Level" },
+  { key: "methods", label: "Methods" },
+  { key: "possible_pairs", label: "Possible Pairs" },
+  { key: "shared_pairs_count", label: "Shared Pairs Count" },
+  { key: "shared_pairs", label: "Shared Pairs" },
+  { key: "disconnected_methods_count", label: "Disconnected Methods Count" },
+  { key: "shared_variables", label: "Shared Variables" },
+  { key: "shared_files", label: "Shared Files" },
+  { key: "shared_library_calls", label: "Shared Library Calls" },
+  { key: "shared_config_keys", label: "Shared Config Keys" },
+  { key: "shared_data_columns", label: "Shared Data Columns" },
+  { key: "pairs_via_variables", label: "Pairs via Variables" },
+  { key: "pairs_via_files", label: "Pairs via Files" },
+  { key: "pairs_via_library_calls", label: "Pairs via Library Calls" },
+  { key: "pairs_via_config", label: "Pairs via Config" },
+  { key: "pairs_via_data_columns", label: "Pairs via Data Columns" },
+  { key: "scpm_diagnosis", label: "SCPm Diagnosis" },
+  { key: "scpm_recommendation", label: "SCPm Recommendation" },
+  { key: "legacy_scpm_score", label: "Legacy SCPm Score (0-1)" },
 ];
 
-const PACKAGE_HEADERS = [
-  "session_id",
-  "metric_id",
-  "metric_name",
-  "package_path",
-  "score_0_10",
-  "cohesion_level",
-  "total_modules",
-  "ml_modules",
-  "n_nodes",
-  "connections_count",
-  "n_groups",
-  "n_pairs",
-  "n_shared",
-  "isolated_nodes_count",
-  "needs_refactoring",
-  "stages_detected",
-  "phases_detected",
+const PACKAGE_COLUMNS: CsvColumn[] = [
+  { key: "session_id", label: "Session Id" },
+  { key: "package_path", label: "Package Path" },
+  { key: "ccpp_score", label: "CCPp Score (1-5)" },
+  { key: "cohesion_level", label: "Cohesion Level" },
+  { key: "multi_phase", label: "Multi-Phase (MP)" },
+  { key: "multi_stage", label: "Multi-Stage (MS)" },
+  { key: "mixed_content", label: "Mixed Content (MPC)" },
+  { key: "total_modules", label: "Total Modules" },
+  { key: "ml_modules", label: "ML Modules" },
+  { key: "needs_refactoring", label: "Needs Refactoring" },
+  { key: "pipeline_stages", label: "Pipeline Stages" },
+  { key: "pipeline_phases", label: "Pipeline Phases" },
+  { key: "diagnosis", label: "Diagnosis" },
+  { key: "recommendation", label: "Recommendation" },
 ];
 
-const ISSUE_HEADERS = [
-  "session_id",
-  "metric_id",
-  "entity_type",
-  "entity_path",
-  "severity",
-  "rule_id",
-  "diagnosis",
-  "recommendation",
-];
-
-const CRC32_TABLE = buildCrc32Table();
-
-export function buildResultsCsvExportArtifact(response: AnalyzeResponse): ExportArtifact {
+export async function buildResultsCsvExportArtifact(response: AnalyzeResponse): Promise<ExportArtifact> {
   const sessionId = response.session_id;
   const timestamp = response.timestamp;
 
   const overviewRows: OverviewCsvRow[] = [];
-  const moduleRows: ModuleMetricCsvRow[] = [];
   const packageRows: PackageMetricCsvRow[] = [];
-  const issueRows: IssueCsvRow[] = [];
+  let ccpmMetric: AnalysisResult | undefined;
+  let scpmMetric: AnalysisResult | undefined;
 
   for (const metric of Object.values(response.results)) {
     const metricId = metric.analyzer_id;
@@ -184,17 +198,25 @@ export function buildResultsCsvExportArtifact(response: AnalyzeResponse): Export
       has_details: metric.details !== undefined && metric.details !== null,
     });
 
-    issueRows.push(
-      ...buildIssueRows(sessionId, metricId, "file", groupedMessages.byFile),
-      ...buildIssueRows(sessionId, metricId, "package", groupedMessages.byPackage),
-    );
-
-    if (MODULE_METRICS.has(metricId)) {
-      moduleRows.push(...buildModuleRows(sessionId, metricId, metricName, metric, groupedMessages.byFile));
+    if (metricId === "ccpm") {
+      ccpmMetric = metric;
+    } else if (metricId === "scpm") {
+      scpmMetric = metric;
     } else if (PACKAGE_METRICS.has(metricId)) {
-      packageRows.push(...buildPackageRows(sessionId, metricId, metricName, metric, groupedMessages.byPackage));
+      packageRows.push(...buildPackageRows(sessionId, metric, groupedMessages.byPackage));
     }
   }
+
+  // Worst score first (so the file reads as a priority list), alphabetical
+  // by path as a tiebreak. CCPM is checked before SCPM since a file with no
+  // CCPM issues but a poor SCPM score should still rank above one with no
+  // issues at all.
+  const moduleRows = sortRowsByScore(
+    buildModuleRows(sessionId, ccpmMetric, scpmMetric),
+    ["ccpm_score", "scpm_score"],
+    "file_path",
+  );
+  const sortedPackageRows = sortRowsByScore(packageRows, ["ccpp_score"], "package_path");
 
   const files = [
     {
@@ -203,76 +225,85 @@ export function buildResultsCsvExportArtifact(response: AnalyzeResponse): Export
     },
     {
       name: "module_metrics.csv",
-      content: toCsv(MODULE_HEADERS, moduleRows),
+      content: toCsvColumns(MODULE_COLUMNS, moduleRows),
     },
     {
       name: "package_metrics.csv",
-      content: toCsv(PACKAGE_HEADERS, packageRows),
-    },
-    {
-      name: "issues.csv",
-      content: toCsv(ISSUE_HEADERS, issueRows),
+      content: toCsvColumns(PACKAGE_COLUMNS, sortedPackageRows),
     },
   ];
 
   return {
-    blob: createZipBlob(files),
+    blob: await createZipBlob(files),
     fileName: `mlstoolbox-${sessionId}.zip`,
   };
 }
 
 function buildModuleRows(
   sessionId: string,
-  metricId: string,
-  metricName: string,
-  metric: AnalysisResult,
-  byFileMessages: Record<string, MessageEntry[]>,
+  ccpmMetric: AnalysisResult | undefined,
+  scpmMetric: AnalysisResult | undefined,
 ): ModuleMetricCsvRow[] {
-  const details = asRecord(metric.details);
-  const files = asRecord(details?.["files"]);
-  if (!files) return [];
+  const ccpmByFile = collectFiles(ccpmMetric);
+  const scpmByFile = collectFiles(scpmMetric);
+  const ccpmMessages = ccpmMetric ? extractGroupedMessages(ccpmMetric.messages).byFile : {};
+  const scpmMessages = scpmMetric ? extractGroupedMessages(scpmMetric.messages).byFile : {};
 
-  const rows: ModuleMetricCsvRow[] = [];
+  const filePaths = Array.from(new Set([...Object.keys(ccpmByFile), ...Object.keys(scpmByFile)])).sort();
 
-  for (const [filePath, fileDataUnknown] of Object.entries(files)) {
-    const fileData = asRecord(fileDataUnknown);
-    if (!fileData) continue;
+  return filePaths.map((filePath) => {
+    const ccpmData = ccpmByFile[filePath] ?? null;
+    const scpmData = scpmByFile[filePath] ?? null;
+    const breakdown = asRecord(scpmData?.["breakdown"]);
+    const legacy = asRecord(scpmData?.["legacy"]);
+    const [ccpmMessage] = findMessagesForEntity(ccpmMessages, filePath);
+    const [scpmMessage] = findMessagesForEntity(scpmMessages, filePath);
 
-    const cohesionLevel = getString(fileData, "cohesion_level");
-    const score = getModuleScore(metricId, fileData);
-
-    rows.push({
+    return {
       session_id: sessionId,
-      metric_id: metricId,
-      metric_name: metricName,
       file_path: filePath,
-      cohesion_level: cohesionLevel ?? "",
-      score_0_10: score,
-      nloc: getNumber(fileData, "nloc"),
-      n_methods: getNumber(fileData, "n_methods"),
-      n_possible_pairs: getNumber(fileData, "n_possible_pairs"),
-      n_shared_pairs: getNumber(fileData, "n_shared_pairs"),
-      n_connected_pairs: getNumber(fileData, "n_connected_pairs"),
-      n_components: getNumber(fileData, "n_components"),
-      shared_variable_count: getNumber(fileData, "shared_variable_count"),
-      shared_file_count: getNumber(fileData, "shared_file_count"),
-      is_script_file: getBoolean(fileData, "is_script_file"),
-      ml_content_only: getBoolean(fileData, "ml_content_only"),
-      stages_detected: safeJoinArray(getStringArray(fileData, "stages_detected")),
-      phases_detected: safeJoinArray(getStringArray(fileData, "phases_detected")),
+      ccpm_score: getNumber(ccpmData, "ccp_level"),
+      ccpm_cohesion_level: humanize(getString(ccpmData, "cohesion_level")),
+      multi_phase: yesNo(getBoolean(ccpmData, "mp")),
+      multi_stage: yesNo(getBoolean(ccpmData, "ms")),
+      mixed_content: yesNo(getBoolean(ccpmData, "mpc")),
+      nloc: getNumber(ccpmData, "nloc"),
+      is_script_file: yesNo(getBoolean(ccpmData, "is_script_file")),
+      ml_content_only: yesNo(getBoolean(ccpmData, "ml_content_only")),
+      pipeline_stages: safeJoinArray(getStringArray(ccpmData, "stages_detected").map(humanize)),
+      pipeline_phases: safeJoinArray(getStringArray(ccpmData, "phases_detected").map(humanize)),
+      ccpm_diagnosis: ccpmMessage?.diagnosis ?? "",
+      ccpm_recommendation: ccpmMessage?.recommendation ?? "",
+      scpm_score: getNumber(scpmData, "scpm"),
+      scpm_cohesion_level: humanize(getString(scpmData, "cohesion_level")),
+      methods: getNumber(scpmData, "n_methods"),
+      possible_pairs: getNumber(scpmData, "n_possible_pairs"),
+      shared_pairs_count: getNumber(scpmData, "n_shared_pairs"),
+      shared_pairs: safeJoinArray(
+        getStringPairArray(scpmData, "shared_pairs").map(([a, b]) => `${a}↔${b}`),
+      ),
       disconnected_methods_count:
-        getNumber(fileData, "n_disconnected_methods") ??
-        getStringArray(fileData, "disconnected_methods").length,
-    });
-  }
-
-  return rows;
+        getNumber(scpmData, "n_disconnected_methods") ??
+        getStringArray(scpmData, "disconnected_methods").length,
+      shared_variables: getNumber(scpmData, "shared_variable_count"),
+      shared_files: getNumber(scpmData, "shared_file_count"),
+      shared_library_calls: getNumber(scpmData, "shared_library_call_count"),
+      shared_config_keys: getNumber(scpmData, "shared_config_key_count"),
+      shared_data_columns: getNumber(scpmData, "shared_data_column_count"),
+      pairs_via_variables: getNumber(breakdown, "pairs_via_variables"),
+      pairs_via_files: getNumber(breakdown, "pairs_via_files"),
+      pairs_via_library_calls: getNumber(breakdown, "pairs_via_library_calls"),
+      pairs_via_config: getNumber(breakdown, "pairs_via_config"),
+      pairs_via_data_columns: getNumber(breakdown, "pairs_via_data_columns"),
+      scpm_diagnosis: scpmMessage?.diagnosis ?? "",
+      scpm_recommendation: scpmMessage?.recommendation ?? "",
+      legacy_scpm_score: getNumber(legacy, "scpm"),
+    };
+  });
 }
 
 function buildPackageRows(
   sessionId: string,
-  metricId: string,
-  metricName: string,
   metric: AnalysisResult,
   byPackageMessages: Record<string, MessageEntry[]>,
 ): PackageMetricCsvRow[] {
@@ -288,95 +319,41 @@ function buildPackageRows(
 
     const metricsData = asRecord(packageData["metrics"]);
     const qualityIndicators = asRecord(packageData["quality_indicators"]);
-    const entityMessages = findMessagesForEntity(byPackageMessages, packagePath);
-
-    const score = getPackageScore(metricId, packageData, metricsData);
+    const [entityMessage] = findMessagesForEntity(byPackageMessages, packagePath);
 
     rows.push({
       session_id: sessionId,
-      metric_id: metricId,
-      metric_name: metricName,
       package_path: packagePath,
-      score_0_10: score,
-      cohesion_level: getString(metricsData, "cohesion_level") ?? "",
+      ccpp_score: getNumber(metricsData, "ccp_level"),
+      cohesion_level: humanize(getString(metricsData, "cohesion_level")),
+      multi_phase: yesNo(getBoolean(metricsData, "mp")),
+      multi_stage: yesNo(getBoolean(metricsData, "ms")),
+      mixed_content: yesNo(getBoolean(metricsData, "mpc")),
       total_modules: getNumber(metricsData, "total_modules"),
       ml_modules: getNumber(metricsData, "ml_modules"),
-      n_nodes: getNumber(packageData, "n_nodes"),
-      connections_count: getNumber(packageData, "connections_count"),
-      n_groups: getNumber(packageData, "n_groups"),
-      n_pairs: getNumber(packageData, "n_pairs"),
-      n_shared: getNumber(packageData, "n_shared"),
-      isolated_nodes_count: getStringArray(packageData, "isolated_nodes").length,
-      needs_refactoring: getBoolean(qualityIndicators, "needs_refactoring"),
-      stages_detected: safeJoinArray(getStringArray(packageData, "stages_detected")),
-      phases_detected: safeJoinArray(getStringArray(packageData, "phases_detected")),
+      needs_refactoring: yesNo(getBoolean(qualityIndicators, "needs_refactoring")),
+      pipeline_stages: safeJoinArray(getStringArray(packageData, "stages_detected").map(humanize)),
+      pipeline_phases: safeJoinArray(getStringArray(packageData, "phases_detected").map(humanize)),
+      diagnosis: entityMessage?.diagnosis ?? "",
+      recommendation: entityMessage?.recommendation ?? "",
     });
   }
 
   return rows;
 }
 
-function buildIssueRows(
-  sessionId: string,
-  metricId: string,
-  entityType: "file" | "package",
-  groupedMessages: Record<string, MessageEntry[]>,
-): IssueCsvRow[] {
-  const rows: IssueCsvRow[] = [];
+function collectFiles(metric: AnalysisResult | undefined): Record<string, Record<string, unknown>> {
+  if (!metric) return {};
+  const details = asRecord(metric.details);
+  const files = asRecord(details?.["files"]);
+  if (!files) return {};
 
-  for (const [entityPath, messages] of Object.entries(groupedMessages)) {
-    for (const message of messages) {
-      rows.push({
-        session_id: sessionId,
-        metric_id: metricId,
-        entity_type: entityType,
-        entity_path: entityPath,
-        severity: normalizeSeverity(message.severity),
-        rule_id: typeof message.rule_id === "number" ? message.rule_id : undefined,
-        diagnosis: message.diagnosis ?? "",
-        recommendation: message.recommendation ?? "",
-      });
-    }
+  const result: Record<string, Record<string, unknown>> = {};
+  for (const [filePath, fileDataUnknown] of Object.entries(files)) {
+    const fileData = asRecord(fileDataUnknown);
+    if (fileData) result[filePath] = fileData;
   }
-
-  return rows;
-}
-
-function getModuleScore(metricId: string, fileData: Record<string, unknown>): number | undefined {
-  if (metricId === "scpm") {
-    return scaleToTen(getNumber(fileData, "scpm"));
-  }
-  if (metricId === "fcpm") {
-    return scaleToTen(getNumber(fileData, "fcpm"));
-  }
-  return undefined;
-}
-
-function getPackageScore(
-  metricId: string,
-  packageData: Record<string, unknown>,
-  metricsData: Record<string, unknown> | null,
-): number | undefined {
-  if (metricId === "fcpp") {
-    return scaleToTen(getNumber(packageData, "fcpp"));
-  }
-  if (metricId === "scpp") {
-    return scaleToTen(getNumber(packageData, "scpp"));
-  }
-  if (metricId === "ccpp") {
-    return scaleToTen(getNumber(metricsData, "ccpp_score"));
-  }
-  return undefined;
-}
-
-function normalizeSeverity(rawSeverity: string | undefined): Severity {
-  if (!rawSeverity) return "info";
-
-  const normalized = rawSeverity.toLowerCase();
-  if (normalized === "critical" || normalized === "error" || normalized === "high") return "error";
-  if (normalized === "warning" || normalized === "medium") return "warning";
-  if (normalized === "success") return "success";
-  return "info";
+  return result;
 }
 
 function extractGroupedMessages(messagesUnknown: unknown): GroupedMessages {
@@ -410,8 +387,6 @@ function toMessageMap(value: unknown): Record<string, MessageEntry[]> {
       entries.push({
         diagnosis: getString(candidateRecord, "diagnosis") ?? "",
         recommendation: getString(candidateRecord, "recommendation") ?? "",
-        severity: getString(candidateRecord, "severity") ?? "info",
-        rule_id: getNumber(candidateRecord, "rule_id"),
       });
     }
 
@@ -456,6 +431,25 @@ function getStringArray(record: Record<string, unknown> | null, key: string): st
   return value.filter((item): item is string => typeof item === "string");
 }
 
+function getStringPairArray(
+  record: Record<string, unknown> | null,
+  key: string,
+): [string, string][] {
+  if (!record) return [];
+  const value = record[key];
+  if (!Array.isArray(value)) return [];
+
+  const pairs: [string, string][] = [];
+  for (const item of value) {
+    if (!Array.isArray(item) || item.length !== 2) continue;
+    const [a, b] = item;
+    if (typeof a === "string" && typeof b === "string") {
+      pairs.push([a, b]);
+    }
+  }
+  return pairs;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return null;
@@ -463,14 +457,27 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-function scaleToTen(value: number | undefined): number | undefined {
-  if (value === undefined) return undefined;
-  if (value >= 0 && value <= 1) return roundNumber(value * 10);
-  return roundNumber(value);
-}
-
 function roundNumber(value: number): number {
   return Number(value.toFixed(2));
+}
+
+// Sorts rows worst-score-first (ascending - ccp_level and the raw scpm
+// ratio both follow "lower is worse"), checking each scoreKey in order as a
+// tiebreak, then falling back to alphabetical order by pathKey. Rows with
+// no score for a given key (not applicable/not scored) sort after rows
+// that do have one.
+function sortRowsByScore<T extends CsvRow>(rows: T[], scoreKeys: string[], pathKey: string): T[] {
+  return [...rows].sort((a, b) => {
+    for (const key of scoreKeys) {
+      const scoreA = a[key];
+      const scoreB = b[key];
+      const aMissing = typeof scoreA !== "number";
+      const bMissing = typeof scoreB !== "number";
+      if (aMissing !== bMissing) return aMissing ? 1 : -1;
+      if (!aMissing && !bMissing && scoreA !== scoreB) return (scoreA as number) - (scoreB as number);
+    }
+    return String(a[pathKey] ?? "").localeCompare(String(b[pathKey] ?? ""));
+  });
 }
 
 function safeJoinArray(values: string[], separator = "; "): string {
@@ -478,10 +485,35 @@ function safeJoinArray(values: string[], separator = "; "): string {
   return values.join(separator);
 }
 
+// Turns a backend snake_case label into a readable one, e.g.
+// "non_ml_file" -> "Non ML File", "very_high" -> "Very High". Mirrors the
+// underscore-to-space convention the UI itself uses for these same values,
+// with "ml" kept uppercase since it's an acronym, not a word.
+function humanize(value: string | undefined): string {
+  if (!value) return "";
+  return value
+    .split("_")
+    .map((word) => (word.toLowerCase() === "ml" ? "ML" : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(" ");
+}
+
+function yesNo(value: boolean | undefined): string {
+  if (value === undefined) return "";
+  return value ? "Yes" : "No";
+}
+
 function toCsv(headers: string[], rows: CsvRow[]): string {
   const headerLine = headers.map(escapeCsv).join(",");
   const dataLines = rows.map((row) =>
     headers.map((header) => escapeCsv(row[header])).join(","),
+  );
+  return [headerLine, ...dataLines].join("\n");
+}
+
+function toCsvColumns(columns: CsvColumn[], rows: CsvRow[]): string {
+  const headerLine = columns.map((column) => escapeCsv(column.label)).join(",");
+  const dataLines = rows.map((row) =>
+    columns.map((column) => escapeCsv(row[column.key])).join(","),
   );
   return [headerLine, ...dataLines].join("\n");
 }
@@ -496,126 +528,10 @@ function escapeCsv(value: CsvValue): string {
   return strValue;
 }
 
-function createZipBlob(files: Array<{ name: string; content: string }>): Blob {
-  const encoder = new TextEncoder();
-  const localRecords: Uint8Array[] = [];
-  const centralRecords: Uint8Array[] = [];
-  let localOffset = 0;
-
-  const now = new Date();
-  const dosTime = toDosTime(now);
-  const dosDate = toDosDate(now);
-
+async function createZipBlob(files: Array<{ name: string; content: string }>): Promise<Blob> {
+  const zip = new JSZip();
   for (const file of files) {
-    const fileNameBytes = encoder.encode(file.name);
-    const dataBytes = encoder.encode(file.content);
-    const crc = crc32(dataBytes);
-
-    const localHeader = new Uint8Array(30 + fileNameBytes.length);
-    const localView = new DataView(localHeader.buffer);
-    localView.setUint32(0, 0x04034b50, true);
-    localView.setUint16(4, 20, true);
-    localView.setUint16(6, 0, true);
-    localView.setUint16(8, 0, true);
-    localView.setUint16(10, dosTime, true);
-    localView.setUint16(12, dosDate, true);
-    localView.setUint32(14, crc, true);
-    localView.setUint32(18, dataBytes.length, true);
-    localView.setUint32(22, dataBytes.length, true);
-    localView.setUint16(26, fileNameBytes.length, true);
-    localView.setUint16(28, 0, true);
-    localHeader.set(fileNameBytes, 30);
-
-    const centralHeader = new Uint8Array(46 + fileNameBytes.length);
-    const centralView = new DataView(centralHeader.buffer);
-    centralView.setUint32(0, 0x02014b50, true);
-    centralView.setUint16(4, 20, true);
-    centralView.setUint16(6, 20, true);
-    centralView.setUint16(8, 0, true);
-    centralView.setUint16(10, 0, true);
-    centralView.setUint16(12, dosTime, true);
-    centralView.setUint16(14, dosDate, true);
-    centralView.setUint32(16, crc, true);
-    centralView.setUint32(20, dataBytes.length, true);
-    centralView.setUint32(24, dataBytes.length, true);
-    centralView.setUint16(28, fileNameBytes.length, true);
-    centralView.setUint16(30, 0, true);
-    centralView.setUint16(32, 0, true);
-    centralView.setUint16(34, 0, true);
-    centralView.setUint16(36, 0, true);
-    centralView.setUint32(38, 0, true);
-    centralView.setUint32(42, localOffset, true);
-    centralHeader.set(fileNameBytes, 46);
-
-    localRecords.push(localHeader, dataBytes);
-    centralRecords.push(centralHeader);
-    localOffset += localHeader.length + dataBytes.length;
+    zip.file(file.name, file.content);
   }
-
-  const centralSize = centralRecords.reduce((acc, entry) => acc + entry.length, 0);
-  const endRecord = new Uint8Array(22);
-  const endView = new DataView(endRecord.buffer);
-  endView.setUint32(0, 0x06054b50, true);
-  endView.setUint16(4, 0, true);
-  endView.setUint16(6, 0, true);
-  endView.setUint16(8, files.length, true);
-  endView.setUint16(10, files.length, true);
-  endView.setUint32(12, centralSize, true);
-  endView.setUint32(16, localOffset, true);
-  endView.setUint16(20, 0, true);
-
-  const totalSize =
-    localRecords.reduce((acc, entry) => acc + entry.length, 0) +
-    centralSize +
-    endRecord.length;
-  const buffer = new Uint8Array(totalSize);
-  let cursor = 0;
-
-  for (const entry of localRecords) {
-    buffer.set(entry, cursor);
-    cursor += entry.length;
-  }
-  for (const entry of centralRecords) {
-    buffer.set(entry, cursor);
-    cursor += entry.length;
-  }
-  buffer.set(endRecord, cursor);
-
-  return new Blob([buffer], { type: "application/zip" });
-}
-
-function toDosTime(date: Date): number {
-  const seconds = Math.floor(date.getSeconds() / 2);
-  const minutes = date.getMinutes();
-  const hours = date.getHours();
-  return (hours << 11) | (minutes << 5) | seconds;
-}
-
-function toDosDate(date: Date): number {
-  const year = Math.max(date.getFullYear(), 1980);
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  return ((year - 1980) << 9) | (month << 5) | day;
-}
-
-function buildCrc32Table(): Uint32Array {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let j = 0; j < 8; j++) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-}
-
-function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < data.length; i++) {
-    const byte = data[i];
-    const index = (crc ^ byte) & 0xff;
-    crc = (crc >>> 8) ^ CRC32_TABLE[index];
-  }
-  return (crc ^ 0xffffffff) >>> 0;
+  return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }

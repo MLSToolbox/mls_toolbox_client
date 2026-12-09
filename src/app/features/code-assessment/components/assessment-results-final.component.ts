@@ -4,15 +4,12 @@ import {
   AnalysisResult,
   CCPMResult,
   SCPMResult,
-  FCPMResult,
-  FCPPResult,
-  SCPPResult,
   CCPPResult,
   MetricDocSection,
   MetricDocumentation,
   MetricReference
 } from '@app/core/models';
-import { TreeStructure, ChildChild } from '@app/core/models/upload-zip.model';
+import { TreeStructure, ChildChild, AutoDetectedPipeline } from '@app/core/models/upload-zip.model';
 
 interface DetailedMessage {
   diagnosis: string;
@@ -62,7 +59,7 @@ interface FileMetricsData {
           </button>
           
           <h3 class="text-sm font-bold text-gray-900 mb-1">Project Structure</h3>
-          <p class="text-xs text-gray-600">Click on any file to see metrics</p>
+          <p class="text-xs text-gray-600">Click on any module to see metrics</p>
         </div>
         
         <div class="flex-1 overflow-y-auto p-4">
@@ -93,7 +90,20 @@ interface FileMetricsData {
 
       <div class="flex-1 overflow-y-auto min-h-0">
         <div class="max-w-5xl mx-auto p-8 pb-16">
-          
+
+          <div
+            *ngIf="syntaxErrorFiles.length > 0"
+            class="mb-6 flex items-start gap-3 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800"
+          >
+            <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <div>
+              <p class="font-medium">{{ syntaxErrorFiles.length }} module(s) excluded from detailed metrics due to a syntax error</p>
+              <p class="text-xs text-red-700 mt-1 font-mono">{{ syntaxErrorFiles.join(', ') }}</p>
+            </div>
+          </div>
+
           <div *ngIf="!selectedPath" class="text-center py-16">
             <div class="w-20 h-20 mx-auto rounded-full bg-blue-100 flex items-center justify-center mb-4">
               <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -101,16 +111,27 @@ interface FileMetricsData {
               </svg>
             </div>
             <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Analysis Results Ready</h2>
-            <p class="text-gray-600 mb-6">Select a file or folder from the tree to view detailed metrics</p>
-            
+            <p class="text-gray-600 mb-6">Select a module or folder from the tree to view detailed metrics</p>
+
             <div class="grid grid-cols-2 gap-4 max-w-md mx-auto">
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalFiles() }}</div>
-                <div class="text-xs text-gray-600 mt-1">Files Analizados</div>
+                <div class="text-xs text-gray-600 mt-1">Modules Analyzed</div>
               </div>
               <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-2xl font-bold text-gray-900">{{ getTotalPackages() }}</div>
-                <div class="text-xs text-gray-600 mt-1">Packages Analizados</div>
+                <div class="text-xs text-gray-600 mt-1">Packages Analyzed</div>
+              </div>
+            </div>
+
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mt-8 mb-3">Project Overview</h3>
+            <div class="grid grid-cols-3 gap-4 max-w-2xl mx-auto">
+              <div *ngFor="let metric of allMetrics" class="bg-white rounded-lg border border-gray-200 p-4">
+                <div class="text-xs font-bold text-blue-700 mb-1">{{ formatMetricLabel(metric.analyzer_id) }}</div>
+                <div class="text-xs text-gray-500 mb-2 leading-snug">{{ metric.documentation.name }}</div>
+                <div class="text-2xl font-bold text-gray-900">
+                  {{ metric.score.toFixed(2) }}<span class="text-sm font-normal text-gray-500"> / {{ metric.documentation.ideal_range.max }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -134,8 +155,8 @@ interface FileMetricsData {
               <svg class="w-12 h-12 mx-auto mb-3 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
               </svg>
-              <p class="text-yellow-800 font-medium">No metrics data available for this {{ selectedNodeType }}</p>
-              <p class="text-yellow-700 text-sm mt-1">This {{ selectedNodeType }} was not analyzed or does not contain Python files</p>
+              <p class="text-yellow-800 font-medium">No metrics data available for this {{ selectedNodeType === 'file' ? 'module' : 'folder' }}</p>
+              <p class="text-yellow-700 text-sm mt-1">This {{ selectedNodeType === 'file' ? 'module' : 'folder' }} was not analyzed or does not contain Python modules</p>
             </div>
 
 
@@ -177,14 +198,14 @@ interface FileMetricsData {
                     <!-- Score/Cohesion Badge -->
                     <div class="flex items-center gap-3">
                       <!-- Score Badge (if available) -->
-                      <div *ngIf="selectedFileData[metricId].score !== undefined" 
-                           class="flex items-center gap-2 px-4 py-2 rounded-lg shadow-md"
+                      <div *ngIf="selectedFileData[metricId].score !== undefined"
+                           class="flex items-center gap-2 px-4 py-2 rounded-lg shadow-md bg-gradient-to-br"
                            [ngClass]="{
-                             'bg-gradient-to-br from-red-500 to-red-700': selectedFileData[metricId].score! < 3,
-                             'bg-gradient-to-br from-orange-400 to-orange-600': selectedFileData[metricId].score! >= 3 && selectedFileData[metricId].score! < 5,
-                             'bg-gradient-to-br from-yellow-400 to-yellow-600': selectedFileData[metricId].score! >= 5 && selectedFileData[metricId].score! < 7,
-                             'bg-gradient-to-br from-green-400 to-green-600': selectedFileData[metricId].score! >= 7 && selectedFileData[metricId].score! < 9,
-                             'bg-gradient-to-br from-emerald-500 to-emerald-700': selectedFileData[metricId].score! >= 9
+                             'from-red-500 to-red-700': selectedFileData[metricId].score! < 3,
+                             'from-orange-400 to-orange-600': selectedFileData[metricId].score! >= 3 && selectedFileData[metricId].score! < 5,
+                             'from-yellow-400 to-yellow-600': selectedFileData[metricId].score! >= 5 && selectedFileData[metricId].score! < 7,
+                             'from-green-400 to-green-600': selectedFileData[metricId].score! >= 7 && selectedFileData[metricId].score! < 9,
+                             'from-emerald-500 to-emerald-700': selectedFileData[metricId].score! >= 9
                            }">
                         <div class="text-2xl font-bold text-white">
                           {{ selectedFileData[metricId].score!.toFixed(1) }}
@@ -193,17 +214,17 @@ interface FileMetricsData {
                       </div>
                       
                       <!-- Cohesion Badge (if available and no score) -->
-                      <div *ngIf="selectedFileData[metricId].score === undefined && getCohesionLevel(metricId)" 
-                           class="px-4 py-2 rounded-lg shadow-md font-bold text-white capitalize"
+                      <div *ngIf="selectedFileData[metricId].score === undefined && getCohesionLevel(metricId)"
+                           class="px-4 py-2 rounded-lg shadow-md font-bold text-white capitalize bg-gradient-to-br"
                            [ngClass]="{
-                             'bg-gradient-to-br from-emerald-500 to-emerald-700': getCohesionLevel(metricId) === 'very_high' || getCohesionLevel(metricId) === 'excellent',
-                             'bg-gradient-to-br from-green-400 to-green-600': getCohesionLevel(metricId) === 'high' || getCohesionLevel(metricId) === 'good',
-                             'bg-gradient-to-br from-yellow-400 to-yellow-600': getCohesionLevel(metricId) === 'medium' || getCohesionLevel(metricId) === 'moderate',
-                             'bg-gradient-to-br from-orange-400 to-orange-600': getCohesionLevel(metricId) === 'low',
-                             'bg-gradient-to-br from-red-500 to-red-700': getCohesionLevel(metricId) === 'very_low',
-                             'bg-gradient-to-br from-gray-600 to-gray-800': getCohesionLevel(metricId) === 'not_applicable' || getCohesionLevel(metricId) === 'non_ml_file' || getCohesionLevel(metricId) === 'small_file' || getCohesionLevel(metricId) === 'no_class'
+                             'from-emerald-500 to-emerald-700': getCohesionLevel(metricId) === 'very_high' || getCohesionLevel(metricId) === 'excellent',
+                             'from-green-400 to-green-600': getCohesionLevel(metricId) === 'high' || getCohesionLevel(metricId) === 'good',
+                             'from-yellow-400 to-yellow-600': getCohesionLevel(metricId) === 'medium' || getCohesionLevel(metricId) === 'moderate',
+                             'from-orange-400 to-orange-600': getCohesionLevel(metricId) === 'low',
+                             'from-red-500 to-red-700': getCohesionLevel(metricId) === 'very_low',
+                             'from-gray-600 to-gray-800': getCohesionLevel(metricId) === 'not_applicable' || getCohesionLevel(metricId) === 'non_ml_file' || getCohesionLevel(metricId) === 'non_ml_package' || getCohesionLevel(metricId) === 'small_file' || getCohesionLevel(metricId) === 'no_class'
                            }">
-                        {{ getCohesionLevel(metricId)?.replace('_', ' ') }}
+                        {{ getCohesionLevel(metricId)?.replace('_', ' ')?.replace('file', 'module') }}
                       </div>
                     </div>
                   </div>
@@ -340,8 +361,8 @@ interface FileMetricsData {
                   </div>
                 </div>
 
-                <!-- Detailed Messages -->
-                <div *ngIf="selectedFileData[metricId].detailedMessages && selectedFileData[metricId].detailedMessages!.length > 0" 
+                <!-- Detailed Messages (Severity/Diagnosis/Recommendation) - disabled for SCPM: no rule-based messages for this metric -->
+                <div *ngIf="metricId !== 'scpm' && selectedFileData[metricId].detailedMessages && selectedFileData[metricId].detailedMessages!.length > 0"
                      class="mx-6 mt-6 space-y-4">
                   <div *ngFor="let detailedMsg of selectedFileData[metricId].detailedMessages" 
                        class="rounded-lg overflow-hidden border-2"
@@ -411,11 +432,50 @@ interface FileMetricsData {
 
                 <!-- Key Metrics Grid -->
                 <div class="px-6 py-6">
+                  <!-- Aggregated view: this directory has no metric of its own
+                       (no package-level analyzer result), so this bubbles up
+                       a summary of the file-level results found underneath it
+                       instead of showing "no metrics data". -->
+                  <div *ngIf="selectedFileData[metricId].data.aggregated" class="space-y-4">
+                    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200">
+                      <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">
+                        No package-level {{ formatMetricLabel(metricId) }} result for this folder
+                      </div>
+                      <p class="text-sm text-blue-900">
+                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} module(s) found underneath it.
+                      </p>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div *ngFor="let entry of getCohesionCountEntries(selectedFileData[metricId].data.cohesion_counts)"
+                           class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
+                        <div class="text-xs font-semibold text-gray-600 capitalize">{{ entry.label.replace('_', ' ').replace('file', 'module') }}</div>
+                        <div class="text-xl font-bold text-gray-800">{{ entry.count }}</div>
+                      </div>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
+                      <table class="min-w-full text-xs">
+                        <thead class="bg-gray-50">
+                          <tr>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Module</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Cohesion Level</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr *ngFor="let file of selectedFileData[metricId].data.files" class="border-t border-gray-100">
+                            <td class="px-3 py-2 font-mono text-gray-700">{{ file.path }}</td>
+                            <td class="px-3 py-2 text-gray-700 capitalize">{{ (file.cohesion_level || 'N/A').replace('_', ' ').replace('file', 'module') }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <ng-container *ngIf="!selectedFileData[metricId].data.aggregated">
                   <div *ngIf="metricId === 'ccpm'" class="space-y-4">
                     <!-- Primary Metrics -->
                     <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">COHESION LEVEL</div>
+                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
+                        <div class="text-xs font-semibold text-orange-600 mb-1">COHESION LEVEL</div>
                         <div class="text-2xl font-bold capitalize"
                              [ngClass]="{
                                'text-emerald-700': selectedFileData[metricId].data.cohesion_level === 'very_high',
@@ -423,52 +483,67 @@ interface FileMetricsData {
                                'text-yellow-600': selectedFileData[metricId].data.cohesion_level === 'medium',
                                'text-orange-600': selectedFileData[metricId].data.cohesion_level === 'low',
                                'text-red-700': selectedFileData[metricId].data.cohesion_level === 'very_low',
-                               'text-gray-700': selectedFileData[metricId].data.cohesion_level === 'non_ml_file' || selectedFileData[metricId].data.cohesion_level === 'small_file'
+                               'text-gray-700': selectedFileData[metricId].data.cohesion_level === 'non_ml_file' || selectedFileData[metricId].data.cohesion_level === 'not_applicable'
                              }">
                           {{ selectedFileData[metricId].data.cohesion_level?.replace('_', ' ') || 'N/A' }}
                         </div>
                       </div>
-                      
-                      <div class="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 border border-gray-200">
-                        <div class="text-xs font-semibold text-gray-600 mb-1">FILE SIZE (NLOC)</div>
-                        <div class="text-2xl font-bold text-gray-700">
-                          {{ selectedFileData[metricId].data.nloc || 0 }}
-                        </div>
-                        <div class="text-xs text-gray-600 mt-1">
-                          {{ selectedFileData[metricId].data.above_nloc_threshold ? 'Above' : 'Below' }} threshold
+
+                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">CCPm SCORE</div>
+                        <div class="text-2xl font-bold text-indigo-700">
+                          {{ selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined
+                             ? selectedFileData[metricId].data.ccp_level
+                             : 'N/A' }}
                         </div>
                       </div>
                     </div>
 
-                    <!-- Pipeline Detection Metrics -->
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">STAGES DETECTED</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.stages_detected?.length || 0 }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">Unique: {{ selectedFileData[metricId].data.unique_stages || 0 }}</div>
+                    <!-- CCP_i Formula Breakdown: single source of truth for the cohesion
+                         level and its 3 binary drivers (MP/MS/MPC), each paired with the
+                         raw detail that explains it. The qualitative label already shown
+                         in the header badge above is intentionally not repeated here. -->
+                    <div *ngIf="selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined"
+                         class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
+                      <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
+                        CCPm = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.ccp_level }}
                       </div>
-
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">PHASES</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.phases_detected?.length || 0 }}
+                      <div class="grid grid-cols-3 gap-3">
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.mp ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Multi-phase (MP)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.mp ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.mp ? 'Yes' : 'No' }}
+                          </div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.unique_phases || 0 }} unique phase(s)</div>
                         </div>
-                        <div class="text-xs text-purple-600 mt-1">Unique: {{ selectedFileData[metricId].data.unique_phases || 0 }}</div>
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.ms ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Multi-stage (MS)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.ms ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.ms ? 'Yes' : 'No' }}
+                          </div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.unique_stages || 0 }} unique stage(s)</div>
+                        </div>
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.mpc ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Non-pipeline Code (MPC)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.mpc ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.mpc ? 'Yes' : 'No' }}
+                          </div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.is_script_file ? 'Script module' : 'Structured module' }}</div>
+                        </div>
                       </div>
+                    </div>
 
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">ML CONTENT</div>
-                        <div class="text-lg font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.ml_content_only ? 'Only ML' : 'Mixed' }}
-                        </div>
-                        <div class="text-xs text-teal-600 mt-1">
-                          {{ selectedFileData[metricId].data.is_script_file ? 'Script file' : 'Structured file' }}
-                        </div>
-                        <div *ngIf="selectedFileData[metricId].data.non_ml_keywords_found?.length > 0" class="text-xs text-red-600 mt-1">
-                          Non-ML: {{ selectedFileData[metricId].data.non_ml_keywords_found.length }} keywords
-                        </div>
+                    <!-- NLOC: informational only per the paper, never affects ccp_level -->
+                    <div class="bg-gray-50 rounded-lg px-4 py-3 border border-gray-200 flex items-center justify-between">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                        Module Size (NLOC) <span class="font-normal normal-case text-gray-400">· informational, doesn't affect the level</span>
+                      </div>
+                      <div class="text-right">
+                        <div class="text-lg font-bold text-gray-700">{{ selectedFileData[metricId].data.nloc || 0 }}</div>
+                        <div class="text-xs text-gray-500">{{ selectedFileData[metricId].data.above_nloc_threshold ? 'Above' : 'Below' }} threshold</div>
                       </div>
                     </div>
 
@@ -505,7 +580,7 @@ interface FileMetricsData {
                         </svg>
                         <div class="flex-1">
                           <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Non-ML Keywords Detected</div>
-                          <p class="text-xs text-red-800 mb-2">This file contains non-ML code, which affects cohesion:</p>
+                          <p class="text-xs text-red-800 mb-2">This module contains non-ML code, which affects cohesion:</p>
                           <div class="flex flex-wrap gap-2">
                             <span *ngFor="let keyword of selectedFileData[metricId].data.non_ml_keywords_found"
                                   class="px-2 py-1 text-xs font-medium rounded bg-white border border-red-300 text-red-700">
@@ -539,13 +614,28 @@ interface FileMetricsData {
                       </div>
 
                       <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">SCPM SCORE</div>
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">SCPm SCORE</div>
                         <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined 
-                             ? (selectedFileData[metricId].data.scpm * 100).toFixed(1) + '%'  
+                          {{ selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined
+                             ? selectedFileData[metricId].data.scpm.toFixed(3)
                              : 'N/A' }}
                         </div>
                       </div>
+                    </div>
+
+                    <!-- Compare with previous version: opens a modal with the
+                         pre-rework (single shared_type, direct pairs only)
+                         SCPM result for this same module, side by side with
+                         the current LCC+_ML result above. -->
+                    <div *ngIf="selectedFileData[metricId].data.legacy" class="flex justify-end">
+                      <button
+                        (click)="openLegacyComparison(selectedFileData[metricId].data)"
+                        class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4"></path>
+                        </svg>
+                        Compare with previous version
+                      </button>
                     </div>
 
                     <!-- Connection Metrics -->
@@ -556,7 +646,7 @@ interface FileMetricsData {
                           {{ selectedFileData[metricId].data.n_methods || 0 }}
                         </div>
                       </div>
-                      
+
                       <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
                         <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
                         <div class="text-2xl font-bold text-teal-700">
@@ -565,14 +655,14 @@ interface FileMetricsData {
                       </div>
 
                       <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">SHARED PAIRS</div>
+                        <div class="text-xs font-semibold text-green-600 mb-1">CONNECTED PAIRS</div>
                         <div class="text-2xl font-bold text-green-700">
                           {{ selectedFileData[metricId].data.n_shared_pairs || 0 }}
                         </div>
                         <div class="text-xs text-green-600 mt-1">
-                          {{ selectedFileData[metricId].data.n_possible_pairs > 0 
-                             ? ((selectedFileData[metricId].data.n_shared_pairs / selectedFileData[metricId].data.n_possible_pairs) * 100).toFixed(0) + '%' 
-                             : '0%' }} shared
+                          {{ selectedFileData[metricId].data.n_possible_pairs > 0
+                             ? ((selectedFileData[metricId].data.n_shared_pairs / selectedFileData[metricId].data.n_possible_pairs) * 100).toFixed(0) + '%'
+                             : '0%' }} connected
                         </div>
                       </div>
 
@@ -585,43 +675,97 @@ interface FileMetricsData {
                       </div>
                     </div>
 
-                    <!-- Shared Resources Summary -->
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-lg p-4 border border-cyan-200">
-                        <div class="text-xs font-semibold text-cyan-600 mb-1">SHARED TYPE</div>
-                        <div class="text-lg font-bold capitalize text-cyan-700">
-                          {{ selectedFileData[metricId].data.shared_type || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-lime-50 to-lime-100 rounded-lg p-4 border border-lime-200">
-                        <div class="text-xs font-semibold text-lime-600 mb-1">SHARED VARIABLES</div>
-                        <div class="text-2xl font-bold text-lime-700">
-                          {{ selectedFileData[metricId].data.shared_variable_count || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-amber-50 to-amber-100 rounded-lg p-4 border border-amber-200">
-                        <div class="text-xs font-semibold text-amber-600 mb-1">SHARED FILES</div>
-                        <div class="text-2xl font-bold text-amber-700">
-                          {{ selectedFileData[metricId].data.shared_file_count || 0 }}
-                        </div>
+                    <!-- SCPM Formula Breakdown: the union-of-5-relations ratio, with the
+                         5 values that build the union (below, in formula order) and the
+                         resulting ratio for this module plugged in. -->
+                    <div *ngIf="selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined"
+                         class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
+                      <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide font-mono">
+                        SCPm = |Mv ∪ Mf ∪ Ml ∪ Mc ∪ Md| / (n·(n−1)/2) = {{ selectedFileData[metricId].data.n_shared_pairs || 0 }} / {{ selectedFileData[metricId].data.n_possible_pairs || 0 }} = {{ selectedFileData[metricId].data.scpm.toFixed(3) }}
                       </div>
                     </div>
 
-                    <!-- Breakdown Metrics -->
-                    <div *ngIf="selectedFileData[metricId].data.breakdown" class="grid grid-cols-2 gap-4">
+                    <!-- Breakdown Metrics: connected pairs contributed by each relation
+                         type (after that type's own transitive closure - see SCPM
+                         formula note above). A pair can appear in more than one type's
+                         count, since the final score is the union across all 5. Shown
+                         first (right under the formula) since these pair counts are
+                         what the SCPM result is actually built from. -->
+                    <div *ngIf="selectedFileData[metricId].data.breakdown" class="grid grid-cols-5 gap-4">
                       <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 border border-violet-200">
-                        <div class="text-xs font-semibold text-violet-600 mb-1">PAIRS VIA VARIABLES</div>
+                        <div class="text-xs font-semibold text-violet-600 mb-1">PAIRS VIA VARIABLES (MV)</div>
                         <div class="text-2xl font-bold text-violet-700">
                           {{ selectedFileData[metricId].data.breakdown.pairs_via_variables || 0 }}
                         </div>
                       </div>
 
                       <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-lg p-4 border border-rose-200">
-                        <div class="text-xs font-semibold text-rose-600 mb-1">PAIRS VIA FILES</div>
+                        <div class="text-xs font-semibold text-rose-600 mb-1">PAIRS VIA FILES (MF)</div>
                         <div class="text-2xl font-bold text-rose-700">
                           {{ selectedFileData[metricId].data.breakdown.pairs_via_files || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
+                        <div class="text-xs font-semibold text-teal-600 mb-1">PAIRS VIA LIBRARY CALLS (ML)</div>
+                        <div class="text-2xl font-bold text-teal-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_library_calls || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
+                        <div class="text-xs font-semibold text-pink-600 mb-1">PAIRS VIA CONFIG (MC)</div>
+                        <div class="text-2xl font-bold text-pink-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_config || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">PAIRS VIA DATA COLUMNS (MD)</div>
+                        <div class="text-2xl font-bold text-indigo-700">
+                          {{ selectedFileData[metricId].data.breakdown.pairs_via_data_columns || 0 }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Shared Resources Summary: one card per LCC+_ML relation type
+                         (M_v/M_f/M_l/M_c/M_d), same order and color per type as the
+                         Pairs-via row above, so both rows line up visually. This counts
+                         shared items (distinct variables/files/etc.), not pairs - shown
+                         second as supporting detail, not what the score is built from. -->
+                    <div class="grid grid-cols-5 gap-4">
+                      <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 border border-violet-200">
+                        <div class="text-xs font-semibold text-violet-600 mb-1">SHARED VARIABLES</div>
+                        <div class="text-2xl font-bold text-violet-700">
+                          {{ selectedFileData[metricId].data.shared_variable_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-lg p-4 border border-rose-200">
+                        <div class="text-xs font-semibold text-rose-600 mb-1">SHARED FILES</div>
+                        <div class="text-2xl font-bold text-rose-700">
+                          {{ selectedFileData[metricId].data.shared_file_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
+                        <div class="text-xs font-semibold text-teal-600 mb-1">SHARED ML LIBRARY CALLS</div>
+                        <div class="text-2xl font-bold text-teal-700">
+                          {{ selectedFileData[metricId].data.shared_library_call_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
+                        <div class="text-xs font-semibold text-pink-600 mb-1">SHARED CONFIG KEYS</div>
+                        <div class="text-2xl font-bold text-pink-700">
+                          {{ selectedFileData[metricId].data.shared_config_key_count || 0 }}
+                        </div>
+                      </div>
+
+                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">SHARED DATA COLUMNS</div>
+                        <div class="text-2xl font-bold text-indigo-700">
+                          {{ selectedFileData[metricId].data.shared_data_column_count || 0 }}
                         </div>
                       </div>
                     </div>
@@ -635,7 +779,7 @@ interface FileMetricsData {
                         </svg>
                         <div class="flex-1">
                           <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Disconnected Methods ({{ selectedFileData[metricId].data.n_disconnected_methods }})</div>
-                          <p class="text-xs text-red-800 mb-2">These methods don't share variables/files with others:</p>
+                          <p class="text-xs text-red-800 mb-2">These methods don't share variables, files, ML library calls, configuration keys, or data columns with others:</p>
                           <div class="flex flex-wrap gap-2">
                             <span *ngFor="let method of selectedFileData[metricId].data.disconnected_methods"
                                   class="px-2 py-1 text-xs font-mono rounded bg-white border border-red-300 text-red-700">
@@ -670,318 +814,131 @@ interface FileMetricsData {
                       </div>
                     </div>
 
+                    <!-- Shared ML Library Calls List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_library_calls && selectedFileData[metricId].data.shared_library_calls.length > 0"
+                         class="bg-gradient-to-r from-cyan-50 to-teal-50 rounded-lg p-4 border border-cyan-200">
+                      <div class="text-xs font-semibold text-cyan-700 mb-2 uppercase tracking-wide">Shared ML Library Calls</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let call of selectedFileData[metricId].data.shared_library_calls"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-cyan-300 text-cyan-700">
+                          {{ call }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Shared Configuration Keys List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_config_keys && selectedFileData[metricId].data.shared_config_keys.length > 0"
+                         class="bg-gradient-to-r from-fuchsia-50 to-pink-50 rounded-lg p-4 border border-fuchsia-200">
+                      <div class="text-xs font-semibold text-fuchsia-700 mb-2 uppercase tracking-wide">Shared Configuration Keys</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let key of selectedFileData[metricId].data.shared_config_keys"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-fuchsia-300 text-fuchsia-700">
+                          {{ key }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Shared Data Columns List -->
+                    <div *ngIf="selectedFileData[metricId].data.shared_data_columns && selectedFileData[metricId].data.shared_data_columns.length > 0"
+                         class="bg-gradient-to-r from-sky-50 to-indigo-50 rounded-lg p-4 border border-sky-200">
+                      <div class="text-xs font-semibold text-sky-700 mb-2 uppercase tracking-wide">Shared Data Columns</div>
+                      <div class="flex flex-wrap gap-2">
+                        <span *ngFor="let col of selectedFileData[metricId].data.shared_data_columns"
+                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-sky-300 text-sky-700">
+                          {{ col }}
+                        </span>
+                      </div>
+                    </div>
+
                     <!-- Shared Pairs List -->
                     <div *ngIf="selectedFileData[metricId].data.shared_pairs && selectedFileData[metricId].data.shared_pairs.length > 0"
                          class="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                      <div class="text-xs font-semibold text-gray-700 mb-2 uppercase tracking-wide">Shared Method Pairs</div>
+                      <div class="text-xs font-semibold text-gray-700 mb-2 uppercase tracking-wide">Connected Method Pairs</div>
                       <div class="flex flex-wrap gap-2">
-                        <span *ngFor="let pair of selectedFileData[metricId].data.shared_pairs"
+                        <span *ngFor="let pair of selectedFileData[metricId].data.shared_pairs; let i = index"
                               class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-gray-300 text-gray-700">
                           {{ pair[0] }}() ↔ {{ pair[1] }}()
+                          <ng-container *ngIf="selectedFileData[metricId].data.shared_pairs_relations?.[i]?.length">
+                            (<ng-container *ngFor="let rel of selectedFileData[metricId].data.shared_pairs_relations[i]; let last = last"><span [ngClass]="relationColorClass(rel)">{{ rel }}</span>{{ last ? '' : ', ' }}</ng-container>)
+                          </ng-container>
                         </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="metricId === 'fcpm'" class="space-y-4">
-                    <!-- Primary Metrics -->
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
-                        <div class="text-xs font-semibold text-pink-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.cohesion_level === 'very_high',
-                               'text-green-700': selectedFileData[metricId].data.cohesion_level === 'high',
-                               'text-yellow-600': selectedFileData[metricId].data.cohesion_level === 'moderate',
-                               'text-orange-600': selectedFileData[metricId].data.cohesion_level === 'low',
-                               'text-red-700': selectedFileData[metricId].data.cohesion_level === 'very_low',
-                               'text-gray-700': selectedFileData[metricId].data.cohesion_level === 'not_applicable'
-                             }">
-                          {{ selectedFileData[metricId].data.cohesion_level?.replace('_', ' ') || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">FCPM SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.fcpm !== null && selectedFileData[metricId].data.fcpm !== undefined 
-                             ? (selectedFileData[metricId].data.fcpm * 100).toFixed(1) + '%'  
-                             : 'N/A' }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Connection Metrics -->
-                    <div class="grid grid-cols-4 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">METHODS</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_methods || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.n_possible_pairs || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">CONNECTED PAIRS</div>
-                        <div class="text-2xl font-bold text-green-700">
-                          {{ selectedFileData[metricId].data.n_connected_pairs || 0 }}
-                        </div>
-                        <div class="text-xs text-green-600 mt-1">
-                          {{ selectedFileData[metricId].data.n_possible_pairs > 0 
-                             ? ((selectedFileData[metricId].data.n_connected_pairs / selectedFileData[metricId].data.n_possible_pairs) * 100).toFixed(0) + '%' 
-                             : '0%' }} connected
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-                        <div class="text-xs font-semibold text-orange-600 mb-1">COMPONENTS</div>
-                        <div class="text-2xl font-bold text-orange-700">
-                          {{ selectedFileData[metricId].data.n_components || 0 }}
-                        </div>
-                        <div class="text-xs text-orange-600 mt-1">Functional groups</div>
-                      </div>
-                    </div>
-
-                    <!-- Breakdown Metrics -->
-                    <div *ngIf="selectedFileData[metricId].data.breakdown" class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">DIRECT INVOCATIONS</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.breakdown.direct_invocations || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-lg p-4 border border-cyan-200">
-                        <div class="text-xs font-semibold text-cyan-600 mb-1">INDIRECT INVOCATIONS</div>
-                        <div class="text-2xl font-bold text-cyan-700">
-                          {{ selectedFileData[metricId].data.breakdown.indirect_invocations || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Disconnected Methods Warning -->
-                    <div *ngIf="selectedFileData[metricId].data.disconnected_methods && selectedFileData[metricId].data.disconnected_methods.length > 0"
-                         class="bg-gradient-to-r from-red-50 to-orange-50 rounded-lg p-4 border border-red-200">
-                      <div class="flex items-start gap-3">
-                        <svg class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                        </svg>
-                        <div class="flex-1">
-                          <div class="text-xs font-bold text-red-700 mb-2 uppercase tracking-wide">Disconnected Methods ({{ selectedFileData[metricId].data.n_disconnected_methods }})</div>
-                          <p class="text-xs text-red-800 mb-2">These methods are not called by any other method in the file:</p>
-                          <div class="flex flex-wrap gap-2">
-                            <span *ngFor="let method of selectedFileData[metricId].data.disconnected_methods"
-                                  class="px-2 py-1 text-xs font-mono rounded bg-white border border-red-300 text-red-700">
-                              {{ method }}()
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Connected Pairs List -->
-                    <div *ngIf="selectedFileData[metricId].data.connected_pairs && selectedFileData[metricId].data.connected_pairs.length > 0"
-                         class="bg-gradient-to-r from-green-50 to-teal-50 rounded-lg p-4 border border-green-200">
-                      <div class="text-xs font-semibold text-green-700 mb-2 uppercase tracking-wide">Connected Method Pairs</div>
-                      <div class="flex flex-wrap gap-2">
-                        <span *ngFor="let pair of selectedFileData[metricId].data.connected_pairs"
-                              class="px-3 py-1 text-xs font-mono rounded-full bg-white border border-green-300 text-green-700">
-                          {{ pair[0] }}() → {{ pair[1] }}()
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Call Graph Visualization -->
-                    <div *ngIf="selectedFileData[metricId].data.call_graph && Object.keys(selectedFileData[metricId].data.call_graph).length > 0"
-                         class="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                      <div class="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">Call Graph</div>
-                      <div class="space-y-2">
-                        <div *ngFor="let entry of getCallGraphEntries(selectedFileData[metricId].data.call_graph)" 
-                             class="flex items-start gap-3 p-2 bg-white rounded border border-gray-200">
-                          <span class="text-xs font-mono font-bold text-gray-700 min-w-[100px]">{{ entry[0] }}()</span>
-                          <span class="text-gray-400">→</span>
-                          <div class="flex-1 flex flex-wrap gap-1">
-                            <span *ngIf="entry[1].length === 0" class="text-xs text-gray-400 italic">No calls</span>
-                            <span *ngFor="let callee of entry[1]"
-                                  class="px-2 py-0.5 text-xs font-mono rounded bg-blue-50 border border-blue-200 text-blue-700">
-                              {{ callee }}()
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- FCPP (Package-level Functional Cohesion) -->
-                  <div *ngIf="metricId === 'fcpp'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">FCPP SCORE</div>
-                        <div class="text-2xl font-bold text-green-700" [ngClass]="{'text-lg': selectedFileData[metricId].data.fcpp === undefined || selectedFileData[metricId].data.fcpp === null}">
-                          {{ selectedFileData[metricId].data.fcpp !== undefined && selectedFileData[metricId].data.fcpp !== null ? (selectedFileData[metricId].data.fcpp * 10).toFixed(1) : 'Not Applicable' }}
-                        </div>
-                        <div class="text-xs text-green-600 mt-1" *ngIf="selectedFileData[metricId].data.fcpp !== undefined && selectedFileData[metricId].data.fcpp !== null">/ 10</div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">ROOT NODES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_nodes || 0 }}
-                        </div>
-                        <div class="text-xs text-blue-600 mt-1">
-                          {{ selectedFileData[metricId].data.connections_count || 0 }} connections
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">GROUPS</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.n_groups || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-                        <div class="text-xs font-semibold text-orange-600 mb-1">ISOLATED NODES</div>
-                        <div class="text-2xl font-bold text-orange-700">
-                          {{ selectedFileData[metricId].data.isolated_nodes?.length || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div *ngIf="selectedFileData[metricId].data.connections?.length > 0"
-                         class="bg-gradient-to-r from-green-50 to-teal-50 rounded-lg p-4 border border-green-200 max-h-64 overflow-y-auto">
-                      <div class="text-xs font-semibold text-green-700 mb-3 uppercase tracking-wide">Node Connections</div>
-                      <div class="space-y-2">
-                        <div *ngFor="let conn of selectedFileData[metricId].data.connections" 
-                             class="flex items-start gap-3 p-2 bg-white rounded border border-gray-200">
-                          <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_a }}</span>
-                          <span class="text-gray-400">↔</span>
-                          <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_b }}</span>
-                          <span class="text-xs text-gray-500 ml-auto">{{ conn.type }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- SCPP (Package-level Structural Coupling) -->
-                  <div *ngIf="metricId === 'scpp'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-                        <div class="text-xs font-semibold text-orange-600 mb-1">SCPP SCORE</div>
-                        <div class="text-2xl font-bold text-orange-700" [ngClass]="{'text-lg': selectedFileData[metricId].data.scpp === undefined || selectedFileData[metricId].data.scpp === null}">
-                          {{ selectedFileData[metricId].data.scpp !== undefined && selectedFileData[metricId].data.scpp !== null ? (selectedFileData[metricId].data.scpp * 10).toFixed(1) : 'Not Applicable' }}
-                        </div>
-                        <div class="text-xs text-orange-600 mt-1" *ngIf="selectedFileData[metricId].data.scpp !== undefined && selectedFileData[metricId].data.scpp !== null">/ 10 (lower is better)</div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">ROOT NODES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_nodes || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-red-50 to-red-100 rounded-lg p-4 border border-red-200">
-                        <div class="text-xs font-semibold text-red-600 mb-1">SHARED RESOURCES</div>
-                        <div class="text-2xl font-bold text-red-700">
-                          {{ selectedFileData[metricId].data.n_shared || 0 }}
-                        </div>
-                        <div class="text-xs text-red-600 mt-1">of {{ selectedFileData[metricId].data.n_pairs || 0 }} pairs</div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">GROUPS</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.n_groups || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">ISOLATED NODES</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.isolated_nodes?.length || 0 }}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div *ngIf="selectedFileData[metricId].data.connections?.length > 0"
-                         class="bg-gradient-to-r from-red-50 to-orange-50 rounded-lg p-4 border border-red-200 max-h-64 overflow-y-auto">
-                      <div class="text-xs font-semibold text-red-700 mb-3 uppercase tracking-wide">Shared Resource Pairs</div>
-                      <div class="space-y-2">
-                        <div *ngFor="let conn of selectedFileData[metricId].data.connections" 
-                             class="p-2 bg-white rounded border border-gray-200">
-                          <div class="flex items-center gap-3 mb-1">
-                            <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_a }}</span>
-                            <span class="text-gray-400">↔</span>
-                            <span class="text-xs font-mono font-bold text-gray-700">{{ conn.node_b }}</span>
-                          </div>
-                          <div class="flex flex-wrap gap-1 mt-1">
-                            <span *ngFor="let res of conn.shared_resources"
-                                  class="px-2 py-0.5 text-xs font-mono rounded bg-red-50 border border-red-200 text-red-700">
-                              {{ res }}
-                            </span>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>
 
                   <!-- CCPP (Package-level Conceptual Cohesion) -->
                   <div *ngIf="metricId === 'ccpp'" class="space-y-4">
+                    <!-- Primary Metrics -->
                     <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">COHESION LEVEL</div>
+                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
+                        <div class="text-xs font-semibold text-orange-600 mb-1">COHESION LEVEL</div>
                         <div class="text-2xl font-bold capitalize"
                              [ngClass]="{
                                'text-emerald-700': selectedFileData[metricId].data.metrics?.cohesion_level === 'very_high',
                                'text-green-700': selectedFileData[metricId].data.metrics?.cohesion_level === 'high',
                                'text-yellow-600': selectedFileData[metricId].data.metrics?.cohesion_level === 'medium',
                                'text-orange-600': selectedFileData[metricId].data.metrics?.cohesion_level === 'low',
-                               'text-red-700': selectedFileData[metricId].data.metrics?.cohesion_level === 'very_low'
+                               'text-red-700': selectedFileData[metricId].data.metrics?.cohesion_level === 'very_low',
+                               'text-gray-700': selectedFileData[metricId].data.metrics?.cohesion_level === 'non_ml_package'
                              }">
                           {{ selectedFileData[metricId].data.metrics?.cohesion_level?.replace('_', ' ') || 'N/A' }}
                         </div>
                       </div>
-                      
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">CCPP SCORE</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.metrics?.ccpp_score !== undefined ? (selectedFileData[metricId].data.metrics.ccpp_score * 10).toFixed(1) : 'N/A' }}
+
+                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
+                        <div class="text-xs font-semibold text-indigo-600 mb-1">CCPp SCORE</div>
+                        <div class="text-2xl font-bold text-indigo-700">
+                          {{ selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined
+                             ? selectedFileData[metricId].data.metrics?.ccp_level
+                             : 'N/A' }}
                         </div>
-                        <div class="text-xs text-blue-600 mt-1">/ 10</div>
                       </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">MODULES</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.metrics?.total_modules || 0 }}
+                    <!-- CCP_i Formula Breakdown: single source of truth for the cohesion
+                         level and its 3 binary drivers (MP/MS/MPC), each paired with the
+                         raw detail that explains it. The qualitative label already shown
+                         in the header badge above is intentionally not repeated here, and
+                         "needs refactoring" is dropped since it was a pure ccp_level < 3
+                         threshold with no information beyond the level itself. -->
+                    <div *ngIf="selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined"
+                         class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
+                      <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
+                        CCPp = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.metrics?.ccp_level }}
+                      </div>
+                      <div class="grid grid-cols-3 gap-3">
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.metrics?.mp ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Multi-phase (MP)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.metrics?.mp ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.metrics?.mp ? 'Yes' : 'No' }}
+                          </div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.phases_detected?.length || 0 }} detected phase(s)</div>
                         </div>
-                        <div class="text-xs text-purple-600 mt-1">
-                          {{ selectedFileData[metricId].data.metrics?.ml_modules || 0 }} with ML content
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.metrics?.ms ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Multi-stage (MS)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.metrics?.ms ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.metrics?.ms ? 'Yes' : 'No' }}
+                          </div>
+                          <div class="text-xs text-gray-500 mt-1">{{ selectedFileData[metricId].data.stages_detected?.length || 0 }} detected stage(s)</div>
+                        </div>
+                        <div class="rounded-lg p-3 border text-center"
+                             [ngClass]="selectedFileData[metricId].data.metrics?.mpc ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'">
+                          <div class="text-xs font-semibold text-gray-600">Non-pipeline Code (MPC)</div>
+                          <div class="text-lg font-bold" [ngClass]="selectedFileData[metricId].data.metrics?.mpc ? 'text-red-700' : 'text-green-700'">
+                            {{ selectedFileData[metricId].data.metrics?.mpc ? 'Yes' : 'No' }}
+                          </div>
                         </div>
                       </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">REFACTORING</div>
-                        <div class="text-lg font-bold"
-                             [ngClass]="{
-                               'text-green-700': !selectedFileData[metricId].data.quality_indicators?.needs_refactoring,
-                               'text-red-700': selectedFileData[metricId].data.quality_indicators?.needs_refactoring
-                             }">
-                          {{ selectedFileData[metricId].data.quality_indicators?.needs_refactoring ? 'Needed' : 'Not needed' }}
-                        </div>
+                    </div>
+
+                    <!-- Package composition: not derivable from MP/MS/MPC, kept as supporting detail -->
+                    <div class="bg-gray-50 rounded-lg px-4 py-3 border border-gray-200 flex items-center justify-between">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Modules</div>
+                      <div class="text-sm font-bold text-gray-700">
+                        {{ selectedFileData[metricId].data.metrics?.total_modules || 0 }} total
+                        <span class="font-normal text-gray-500">· {{ selectedFileData[metricId].data.metrics?.ml_modules || 0 }} with ML content</span>
                       </div>
                     </div>
 
@@ -1007,255 +964,115 @@ interface FileMetricsData {
                       </div>
                     </div>
                   </div>
+                  </ng-container>
 
-                  <div *ngIf="metricId === 'ifc_p'" class="space-y-4">
-                    <!-- Primary Metrics -->
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
-                        <div class="text-xs font-semibold text-pink-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.cohesion_level === 'excellent',
-                               'text-green-700': selectedFileData[metricId].data.cohesion_level === 'good',
-                               'text-yellow-600': selectedFileData[metricId].data.cohesion_level === 'moderate',
-                               'text-orange-600': selectedFileData[metricId].data.cohesion_level === 'low',
-                               'text-red-700': selectedFileData[metricId].data.cohesion_level === 'very_low'
-                             }">
-                          {{ selectedFileData[metricId].data.cohesion_level?.replace('_', ' ') || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">IFC-P SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.ifc_p !== null ? (selectedFileData[metricId].data.ifc_p * 10).toFixed(1) : 'N/A' }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">/ 10</div>
-                      </div>
-                    </div>
-
-                    <!-- Connection Metrics -->
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">MODULES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_modules || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.n_possible_pairs || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">CONNECTED PAIRS</div>
-                        <div class="text-2xl font-bold text-green-700">
-                          {{ selectedFileData[metricId].data.n_connected_pairs || 0 }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="metricId === 'lpcml'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.cohesion_level === 'excellent',
-                               'text-green-700': selectedFileData[metricId].data.cohesion_level === 'acceptable',
-                               'text-yellow-600': selectedFileData[metricId].data.cohesion_level === 'moderate',
-                               'text-red-700': selectedFileData[metricId].data.cohesion_level === 'poor'
-                             }">
-                          {{ selectedFileData[metricId].data.cohesion_level?.replace('_', ' ') || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">LPCML SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.lpcml !== null ? selectedFileData[metricId].data.lpcml : 'N/A' }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">Components</div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">ELEMENTS</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_elements || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">COMPONENTS</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.n_components || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">COHESION RATIO</div>
-                        <div class="text-2xl font-bold text-green-700">
-                          {{ (selectedFileData[metricId].data.cohesion_ratio * 100).toFixed(0) }}%
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="metricId === 'pmcr'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.cohesion_level === 'excellent',
-                               'text-green-700': selectedFileData[metricId].data.cohesion_level === 'good',
-                               'text-yellow-600': selectedFileData[metricId].data.cohesion_level === 'moderate',
-                               'text-orange-600': selectedFileData[metricId].data.cohesion_level === 'low',
-                               'text-red-700': selectedFileData[metricId].data.cohesion_level === 'very_low'
-                             }">
-                          {{ selectedFileData[metricId].data.cohesion_level?.replace('_', ' ') || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">PMCR SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.pmcr !== null ? (selectedFileData[metricId].data.pmcr * 10).toFixed(1) : 'N/A' }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">/ 10</div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">MODULES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_modules || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.n_possible_pairs || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">CONNECTED PAIRS</div>
-                        <div class="text-2xl font-bold text-green-700">
-                          {{ selectedFileData[metricId].data.n_connected_pairs || 0 }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="metricId === 'pdsc'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200">
-                        <div class="text-xs font-semibold text-orange-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.pdsc >= 0.8,
-                               'text-green-700': selectedFileData[metricId].data.pdsc >= 0.6 && selectedFileData[metricId].data.pdsc < 0.8,
-                               'text-yellow-600': selectedFileData[metricId].data.pdsc >= 0.4 && selectedFileData[metricId].data.pdsc < 0.6,
-                               'text-orange-600': selectedFileData[metricId].data.pdsc >= 0.2 && selectedFileData[metricId].data.pdsc < 0.4,
-                               'text-red-700': selectedFileData[metricId].data.pdsc < 0.2
-                             }">
-                          {{ selectedFileData[metricId].data.pdsc >= 0.8 ? 'Excellent' : 
-                             selectedFileData[metricId].data.pdsc >= 0.6 ? 'Good' :
-                             selectedFileData[metricId].data.pdsc >= 0.4 ? 'Moderate' :
-                             selectedFileData[metricId].data.pdsc >= 0.2 ? 'Low' : 'Very Low' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">PDSC SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.pdsc !== null ? (selectedFileData[metricId].data.pdsc * 10).toFixed(1) : 'N/A' }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">/ 10</div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">MODULES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.n_modules || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
-                        <div class="text-2xl font-bold text-teal-700">
-                          {{ selectedFileData[metricId].data.n_possible_pairs || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-                        <div class="text-xs font-semibold text-green-600 mb-1">SHARED PAIRS</div>
-                        <div class="text-2xl font-bold text-green-700">
-                          {{ selectedFileData[metricId].data.n_shared_pairs || 0 }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div *ngIf="metricId === 'pfp'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-                        <div class="text-xs font-semibold text-teal-600 mb-1">COHESION LEVEL</div>
-                        <div class="text-2xl font-bold capitalize"
-                             [ngClass]="{
-                               'text-emerald-700': selectedFileData[metricId].data.metrics.purity_level === 'High',
-                               'text-yellow-600': selectedFileData[metricId].data.metrics.purity_level === 'Moderate',
-                               'text-red-700': selectedFileData[metricId].data.metrics.purity_level === 'Low' || selectedFileData[metricId].data.metrics.purity_level === 'Very Low'
-                             }">
-                          {{ selectedFileData[metricId].data.metrics.purity_level || 'N/A' }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-                        <div class="text-xs font-semibold text-indigo-600 mb-1">PFP SCORE</div>
-                        <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.metrics.pfp_score !== null ? (selectedFileData[metricId].data.metrics.pfp_score * 10).toFixed(1) : 'N/A' }}
-                        </div>
-                        <div class="text-xs text-indigo-600 mt-1">/ 10</div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-                        <div class="text-xs font-semibold text-blue-600 mb-1">TOTAL MODULES</div>
-                        <div class="text-2xl font-bold text-blue-700">
-                          {{ selectedFileData[metricId].data.metrics.total_modules || 0 }}
-                        </div>
-                      </div>
-                      
-                      <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-                        <div class="text-xs font-semibold text-purple-600 mb-1">ML MODULES</div>
-                        <div class="text-2xl font-bold text-purple-700">
-                          {{ selectedFileData[metricId].data.metrics.ml_modules || 0 }}
-                        </div>
-                      </div>
-
-                      <div class="bg-gradient-to-br from-red-50 to-red-100 rounded-lg p-4 border border-red-200">
-                        <div class="text-xs font-semibold text-red-600 mb-1">REFACTORING</div>
-                        <div class="text-lg font-bold text-red-700">
-                          {{ selectedFileData[metricId].data.quality_indicators.needs_refactoring ? 'Required' : 'Not Required' }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legacy SCPM comparison modal -->
+    <div *ngIf="legacyComparisonOpen && legacyComparisonData"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+         (click)="closeLegacyComparison()">
+      <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-xl">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900">SCPm: Previous vs Current Version</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Same module, both algorithms. The current (right) column is what's reported in this result.</p>
+          </div>
+          <button (click)="closeLegacyComparison()" class="text-gray-400 hover:text-gray-600 p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-6 grid grid-cols-2 gap-4">
+          <!-- Previous version -->
+          <div class="space-y-3">
+            <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Previous version</div>
+            <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+              <div class="text-xs text-gray-500 mb-1">SCPm Score</div>
+              <div class="text-xl font-bold text-gray-800">
+                {{ legacyComparisonData.legacy.scpm !== null ? legacyComparisonData.legacy.scpm.toFixed(3) : 'N/A' }}
+              </div>
+              <div class="text-xs text-gray-500 capitalize mt-1">{{ legacyComparisonData.legacy.cohesion_level?.replace('_', ' ') }}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                <div class="text-xs text-gray-500">Connected Pairs</div>
+                <div class="text-sm font-bold text-gray-800">{{ legacyComparisonData.legacy.n_shared_pairs }} / {{ legacyComparisonData.legacy.n_possible_pairs }}</div>
+              </div>
+              <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                <div class="text-xs text-gray-500">Components</div>
+                <div class="text-sm font-bold text-gray-800">{{ legacyComparisonData.legacy.n_components }}</div>
+              </div>
+              <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                <div class="text-xs text-gray-500">Shared variables</div>
+                <div class="text-sm font-bold text-gray-800">{{ legacyComparisonData.legacy.shared_variable_count }}</div>
+              </div>
+              <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                <div class="text-xs text-gray-500">Shared files</div>
+                <div class="text-sm font-bold text-gray-800">{{ legacyComparisonData.legacy.shared_file_count }}</div>
+              </div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+              <div class="text-xs text-gray-500">Predominant shared type</div>
+              <div class="text-sm font-bold text-gray-800 capitalize">{{ legacyComparisonData.legacy.shared_type?.replace('_', ' ') || 'None' }}</div>
+            </div>
+            <div class="text-xs text-gray-400 leading-relaxed">
+              Direct variable/file sharing only - no transitive closure, and library calls, configuration keys and data columns weren't considered.
+            </div>
+          </div>
+
+          <!-- Current version -->
+          <div class="space-y-3">
+            <div class="text-xs font-bold text-indigo-600 uppercase tracking-wide">Current version</div>
+            <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+              <div class="text-xs text-indigo-500 mb-1">SCPm Score</div>
+              <div class="text-xl font-bold text-indigo-800">
+                {{ legacyComparisonData.scpm !== null ? legacyComparisonData.scpm.toFixed(3) : 'N/A' }}
+              </div>
+              <div class="text-xs text-indigo-500 capitalize mt-1">{{ legacyComparisonData.cohesion_level?.replace('_', ' ') }}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Connected Pairs</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.n_shared_pairs }} / {{ legacyComparisonData.n_possible_pairs }}</div>
+              </div>
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Components</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.n_components }}</div>
+              </div>
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Shared variables</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.shared_variable_count }}</div>
+              </div>
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Shared files</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.shared_file_count }}</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Shared ML library calls</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.shared_library_call_count }}</div>
+              </div>
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
+                <div class="text-xs text-indigo-500">Shared config keys</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.shared_config_key_count }}</div>
+              </div>
+              <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200 col-span-2">
+                <div class="text-xs text-indigo-500">Shared data columns</div>
+                <div class="text-sm font-bold text-indigo-800">{{ legacyComparisonData.shared_data_column_count }}</div>
+              </div>
+            </div>
+            <div class="text-xs text-gray-400 leading-relaxed">
+              LCC+_ML: each of the 5 relation types (variables, files, ML library calls, config keys, data columns) is closed transitively on its own, then unioned.
             </div>
           </div>
         </div>
@@ -1267,8 +1084,13 @@ interface FileMetricsData {
 export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
   @Input() results: AnalyzeResponse | null = null;
   @Input() projectStructure: TreeStructure | null = null;
+  @Input() autoDetectedPipeline: AutoDetectedPipeline | null = null;
   @Output() newAnalysis = new EventEmitter<void>();
   @Output() exportResults = new EventEmitter<void>();
+
+  get syntaxErrorFiles(): string[] {
+    return this.autoDetectedPipeline?.syntax_error_files || [];
+  }
 
   selectedPath: string | null = null;
   selectedNodeType: 'file' | 'directory' | null = null;
@@ -1279,11 +1101,24 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
   expandedMetricDetails: Set<string> = new Set();
   collapsedMetrics: Set<string> = new Set(); // Track collapsed metrics
 
+  // "Compare with previous version" modal for SCPM
+  legacyComparisonOpen = false;
+  legacyComparisonData: any = null;
+
   // Make Object available in template
   Object = Object;
 
   ngOnInit(): void {
     this.processResults();
+  }
+
+  openLegacyComparison(data: any): void {
+    this.legacyComparisonData = data;
+    this.legacyComparisonOpen = true;
+  }
+
+  closeLegacyComparison(): void {
+    this.legacyComparisonOpen = false;
   }
 
   ngOnChanges(): void {
@@ -1308,22 +1143,11 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
       const metricName = metric.documentation.name;
       const category = metric.documentation.category;
 
-      console.log(`Processing metric: ${metricId}`, metric);
-
       if (metricId === 'ccpm') {
         this.processCCPMMetric(metric as CCPMResult, metricName, category);
       } else if (metricId === 'scpm') {
         this.processSCPMMetric(metric as SCPMResult, metricName, category);
-      } else if (metricId === 'fcpm') {
-        this.processFCPMMetric(metric as FCPMResult, metricName, category);
-      } else if (metricId === 'fcpp') {
-        console.log('Processing FCPP - packages:', (metric as FCPPResult).details?.packages);
-        this.processFCPPMetric(metric as FCPPResult, metricName, category);
-      } else if (metricId === 'scpp') {
-        console.log('Processing SCPP - packages:', (metric as SCPPResult).details?.packages);
-        this.processSCPPMetric(metric as SCPPResult, metricName, category);
       } else if (metricId === 'ccpp') {
-        console.log('Processing CCPP - packages:', (metric as CCPPResult).details?.packages);
         this.processCCPPMetric(metric as CCPPResult, metricName, category);
       }
     });
@@ -1332,27 +1156,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     this.fileMetricsMap.forEach((_, path) => {
       this.pathsWithMetrics.add(path);
     });
-
-    // DEBUG: show exactly what getTotalFiles/getTotalPackages will compute
-    console.log('=== DEBUG COUNTS ===');
-    console.log('allMetrics IDs:', this.allMetrics.map(m => m.analyzer_id));
-    this.allMetrics.forEach(metric => {
-      const id = metric.analyzer_id;
-      if (id === 'ccpm' || id === 'scpm' || id === 'fcpm') {
-        const files = (metric as any).details?.files;
-        console.log(`[${id}] details.files keys:`, files ? Object.keys(files) : 'NO FILES PROP');
-        console.log(`[${id}] details.files count:`, files ? Object.keys(files).length : 0);
-        console.log(`[${id}] summary.total_files:`, (metric as any).details?.summary?.total_files);
-      }
-      if (id === 'fcpp' || id === 'scpp' || id === 'ccpp') {
-        const pkgs = (metric as any).details?.packages;
-        console.log(`[${id}] details.packages keys:`, pkgs ? Object.keys(pkgs) : 'NO PACKAGES PROP');
-        console.log(`[${id}] details.packages count:`, pkgs ? Object.keys(pkgs).length : 0);
-      }
-    });
-    console.log('fileMetricsMap size:', this.fileMetricsMap.size);
-    console.log('fileMetricsMap keys:', Array.from(this.fileMetricsMap.keys()));
-    console.log('=== END DEBUG ===');
   }
 
   processCCPMMetric(metric: CCPMResult, metricName: string, category: string): void {
@@ -1417,7 +1220,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           messages.push('Very low cohesion - Multiple phases with non-ML code, critical refactoring needed');
         } else if (fileData.cohesion_level === 'non_ml_file') {
           severity = 'info';
-          messages.push('Non-ML file detected');
+          messages.push('Non-ML module detected');
         }
       }
 
@@ -1501,7 +1304,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           messages.push('Very low structural cohesion - Critical refactoring needed');
         } else if (fileData.cohesion_level === 'not_applicable') {
           severity = 'info';
-          messages.push('SCPM not applicable (single method file)');
+          messages.push('SCPm not applicable (single method module)');
         }
       }
 
@@ -1509,7 +1312,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         metricName,
         category,
         data: fileData,
-        score: fileData.scpm !== null ? fileData.scpm * 10 : undefined,
+        // No numeric score badge for SCPM - shows the cohesion-level label badge instead (same as CCPM)
         severity,
         messages,
         detailedMessages
@@ -1517,226 +1320,32 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     });
   }
 
-  processFCPMMetric(metric: FCPMResult, metricName: string, category: string): void {
-    Object.entries(metric.details?.files || {}).forEach(([filePath, fileData]) => {
-      const normalizedPath = filePath.startsWith('/') ? filePath : '/' + filePath;
-      if (!this.fileMetricsMap.has(normalizedPath)) {
-        this.fileMetricsMap.set(normalizedPath, {});
-      }
 
-      const fileMetrics = this.fileMetricsMap.get(normalizedPath)!;
+  processCCPPMetric(metric: CCPPResult, metricName: string, category: string): void {
+    Object.entries(metric.details?.packages || {}).forEach(([packagePath, packageData]) => {
       const messages: string[] = [];
       const detailedMessages: DetailedMessage[] = [];
       let severity: 'error' | 'warning' | 'info' | 'success' = 'info';
 
-      // Get messages from metric.messages.by_file (standardized format)
-      const fileMessages = (metric.messages as any)?.by_file?.[filePath] ||
-        (metric.messages as any)?.by_file?.[normalizedPath] || [];
+      // Get messages from metric.messages.by_package
+      const packageMessages = (metric.messages as any)?.by_package?.[packagePath] || [];
 
-      fileMessages.forEach((msg: any) => {
-        // Store detailed message with diagnosis and recommendation separated
+      packageMessages.forEach((msg: any) => {
         detailedMessages.push({
           diagnosis: msg.diagnosis || '',
           recommendation: msg.recommendation || '',
-          severity: msg.severity || 'info',
-          rule_id: msg.rule_id
+          severity: msg.severity || 'info'
         });
 
-        // Also create simple message for backward compatibility
-        const diagnosisText = msg.diagnosis || '';
-        const recommendationText = msg.recommendation || '';
-        messages.push(`${diagnosisText} ${recommendationText}`.trim());
+        messages.push(`${msg.diagnosis || ''} ${msg.recommendation || ''}`.trim());
 
-        // Determine overall severity (highest wins)
-        if (msg.severity === 'high' || msg.severity === 'error' || msg.severity === 'critical') {
+        // Same severity taxonomy as CCPM's rules (critical/high/medium/low/info)
+        if (msg.severity === 'critical' || msg.severity === 'high' || msg.severity === 'error') {
           severity = 'error';
         } else if (msg.severity === 'medium' && severity !== 'error') {
           severity = 'warning';
         } else if (msg.severity === 'low' && severity === 'info') {
           severity = 'info';
-        }
-      });
-
-      // Fallback to cohesion_level if no messages
-      if (messages.length === 0) {
-        if (fileData.cohesion_level === 'very_high') {
-          severity = 'success';
-          messages.push('Very high functional cohesion - Excellent method call structure');
-        } else if (fileData.cohesion_level === 'high') {
-          severity = 'success';
-          messages.push('High functional cohesion - Strong information flow');
-        } else if (fileData.cohesion_level === 'moderate') {
-          severity = 'info';
-          messages.push('Moderate functional cohesion - Acceptable method interactions');
-        } else if (fileData.cohesion_level === 'low') {
-          severity = 'warning';
-          messages.push('Low functional cohesion - Weak method connections');
-        } else if (fileData.cohesion_level === 'very_low') {
-          severity = 'error';
-          messages.push('Very low functional cohesion - Critical refactoring needed');
-        } else if (fileData.cohesion_level === 'not_applicable') {
-          severity = 'info';
-          messages.push('FCPM not applicable (single method file)');
-        }
-      }
-
-      fileMetrics['fcpm'] = {
-        metricName,
-        category,
-        data: fileData,
-        score: fileData.fcpm !== null ? fileData.fcpm * 10 : undefined,
-        severity,
-        messages,
-        detailedMessages
-      };
-    });
-  }
-
-  // ===========================
-  // PACKAGE-LEVEL METRICS
-  // ===========================
-
-  processFCPPMetric(metric: FCPPResult, metricName: string, category: string): void {
-    Object.entries(metric.details?.packages || {}).forEach(([packagePath, packageData]) => {
-      const messages: string[] = [];
-      const detailedMessages: DetailedMessage[] = [];
-      let severity: 'error' | 'warning' | 'info' | 'success' = 'info';
-
-      // Get messages from metric.messages.by_package
-      const packageMessages = (metric.messages as any)?.by_package?.[packagePath] || [];
-
-      packageMessages.forEach((msg: any) => {
-        detailedMessages.push({
-          diagnosis: msg.diagnosis || '',
-          recommendation: msg.recommendation || '',
-          severity: msg.severity || 'info'
-        });
-
-        messages.push(`${msg.diagnosis || ''} ${msg.recommendation || ''}`.trim());
-
-        if (msg.severity === 'critical') {
-          severity = 'error';
-        } else if (msg.severity === 'warning' && severity !== 'error') {
-          severity = 'warning';
-        }
-      });
-
-      // Fallback to score-based assessment if no messages
-      if (messages.length === 0) {
-        if (packageData.cohesion_level === 'not_applicable' || packageData.fcpp === null || packageData.fcpp === undefined) {
-          severity = 'info';
-          messages.push('FCPP is not applicable for this package');
-        } else if (packageData.fcpp >= 0.8) {
-          severity = 'success';
-          messages.push('Excellent functional cohesion at package level');
-        } else if (packageData.fcpp >= 0.6) {
-          severity = 'info';
-          messages.push('Good functional cohesion - Package components are well connected');
-        } else if (packageData.fcpp >= 0.4) {
-          severity = 'warning';
-          messages.push('Moderate cohesion - Consider improving connections between nodes');
-        } else {
-          severity = 'error';
-          messages.push('Low cohesion - Package needs refactoring');
-        }
-      }
-
-      // Use registerMetric to handle all path variations
-      this.registerMetric(packagePath, 'fcpp', {
-        metricName,
-        category,
-        data: packageData,
-        score: packageData.fcpp !== undefined && packageData.fcpp !== null ? packageData.fcpp * 10 : undefined,
-        severity,
-        messages,
-        detailedMessages
-      });
-    });
-  }
-
-  processSCPPMetric(metric: SCPPResult, metricName: string, category: string): void {
-    Object.entries(metric.details?.packages || {}).forEach(([packagePath, packageData]) => {
-      console.log('Processing SCPP package:', packagePath, packageData);
-      const messages: string[] = [];
-      const detailedMessages: DetailedMessage[] = [];
-      let severity: 'error' | 'warning' | 'info' | 'success' = 'info';
-
-      // Get messages from metric.messages.by_package
-      const packageMessages = (metric.messages as any)?.by_package?.[packagePath] || [];
-
-      packageMessages.forEach((msg: any) => {
-        detailedMessages.push({
-          diagnosis: msg.diagnosis || '',
-          recommendation: msg.recommendation || '',
-          severity: msg.severity || 'info'
-        });
-
-        messages.push(`${msg.diagnosis || ''} ${msg.recommendation || ''}`.trim());
-
-        if (msg.severity === 'critical') {
-          severity = 'error';
-        } else if (msg.severity === 'warning' && severity !== 'error') {
-          severity = 'warning';
-        }
-      });
-
-      // Fallback to score-based assessment if no messages
-      if (messages.length === 0) {
-        if (packageData.cohesion_level === 'not_applicable' || packageData.scpp === null || packageData.scpp === undefined) {
-          severity = 'info';
-          messages.push('SCPP is not applicable for this package');
-        } else if (packageData.scpp >= 0.8) {
-          severity = 'success';
-          messages.push('Excellent structural coupling - Minimal shared resources');
-        } else if (packageData.scpp >= 0.6) {
-          severity = 'info';
-          messages.push('Good structural coupling - Acceptable resource sharing');
-        } else if (packageData.scpp >= 0.4) {
-          severity = 'warning';
-          messages.push('Moderate coupling - Consider reducing shared dependencies');
-        } else {
-          severity = 'error';
-          messages.push('High coupling - Package has excessive shared resources');
-        }
-      }
-
-      // Use registerMetric to handle all path variations
-      this.registerMetric(packagePath, 'scpp', {
-        metricName,
-        category,
-        data: packageData,
-        score: packageData.scpp !== undefined && packageData.scpp !== null ? packageData.scpp * 10 : undefined,
-        severity,
-        messages,
-        detailedMessages
-      });
-    });
-  }
-
-  processCCPPMetric(metric: CCPPResult, metricName: string, category: string): void {
-    console.log('processCCPPMetric called - packages count:', Object.keys(metric.details?.packages || {}).length);
-    Object.entries(metric.details?.packages || {}).forEach(([packagePath, packageData]) => {
-      console.log('Processing CCPP package:', packagePath, packageData);
-      const messages: string[] = [];
-      const detailedMessages: DetailedMessage[] = [];
-      let severity: 'error' | 'warning' | 'info' | 'success' = 'info';
-
-      // Get messages from metric.messages.by_package
-      const packageMessages = (metric.messages as any)?.by_package?.[packagePath] || [];
-
-      packageMessages.forEach((msg: any) => {
-        detailedMessages.push({
-          diagnosis: msg.diagnosis || '',
-          recommendation: msg.recommendation || '',
-          severity: msg.severity || 'info'
-        });
-
-        messages.push(`${msg.diagnosis || ''} ${msg.recommendation || ''}`.trim());
-
-        if (msg.severity === 'critical') {
-          severity = 'error';
-        } else if (msg.severity === 'warning' && severity !== 'error') {
-          severity = 'warning';
         }
       });
 
@@ -1755,15 +1364,21 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         } else if (cohesionLevel === 'very_low') {
           severity = 'error';
           messages.push('Very low conceptual cohesion - Package needs reorganization');
+        } else if (cohesionLevel === 'non_ml_package') {
+          severity = 'info';
+          messages.push('No pipeline stage detected in this package');
         }
       }
 
       // Use registerMetric to handle all path variations
+      // No numeric `score` here, same as CCPM: CCP_i is on a 1-5 scale, not
+      // 0-10, so this card shows the qualitative Cohesion Badge instead of
+      // the numeric Score Badge (see getCohesionLevel()). The exact CCP_i
+      // level (1-5) is still shown inside the card's Key Metrics Grid.
       this.registerMetric(packagePath, 'ccpp', {
         metricName,
         category,
         data: packageData,
-        score: packageData.metrics?.ccpp_score !== undefined ? packageData.metrics.ccpp_score * 10 : "Not Applicable",
         severity,
         messages,
         detailedMessages
@@ -1857,10 +1472,89 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     }
   }
 
+  /**
+   * A directory with no package-level analyzer result of its own (no
+   * direct entry under details.packages) used to show "no metrics data"
+   * even when files underneath it had rich module-level results. This
+   * bubbles up a summary of the file-level (ccpm/scpm) results found
+   * anywhere beneath this node instead.
+   */
   aggregateDirectoryMetrics(node: any): FileMetricsData {
     const aggregated: FileMetricsData = {};
+    const filePaths = this.collectFilePaths(node);
+    if (filePaths.length === 0) {
+      return aggregated;
+    }
+
+    for (const metricId of ['ccpm', 'scpm']) {
+      const entries: Array<{ path: string; data: any }> = [];
+      for (const path of filePaths) {
+        const fileMetrics = this.lookupFileMetrics(path);
+        const entry = fileMetrics?.[metricId];
+        if (entry) {
+          entries.push({ path, data: entry.data });
+        }
+      }
+      if (entries.length === 0) continue;
+
+      const metricMeta = this.allMetrics.find(m => m.analyzer_id === metricId);
+      const cohesionCounts: Record<string, number> = {};
+      entries.forEach(({ data }) => {
+        const level = data?.cohesion_level || 'unknown';
+        cohesionCounts[level] = (cohesionCounts[level] || 0) + 1;
+      });
+      const hasVeryLow = (cohesionCounts['very_low'] || 0) > 0;
+      const hasLow = (cohesionCounts['low'] || 0) > 0;
+      const severity: 'error' | 'warning' | 'info' | 'success' =
+        hasVeryLow ? 'error' : hasLow ? 'warning' : 'success';
+
+      aggregated[metricId] = {
+        metricName: metricMeta?.documentation.name || this.formatMetricLabel(metricId),
+        category: metricMeta?.documentation.category || 'cohesion',
+        data: {
+          aggregated: true,
+          file_count: entries.length,
+          cohesion_counts: cohesionCounts,
+          files: entries.map(({ path, data }) => ({
+            path,
+            cohesion_level: data?.cohesion_level,
+            ccp_level: data?.ccp_level,
+          })),
+        },
+        severity,
+        messages: [`${entries.length} module(s) under this folder have ${this.formatMetricLabel(metricId)} data.`],
+        detailedMessages: [],
+      };
+    }
 
     return aggregated;
+  }
+
+  private collectFilePaths(node: any): string[] {
+    const paths: string[] = [];
+    const walk = (n: any): void => {
+      if (!n) return;
+      if (n.type === 'file' && n.path) {
+        paths.push(n.path);
+      }
+      if (n.children) {
+        n.children.forEach((child: any) => walk(child));
+      }
+    };
+    walk(node);
+    return paths;
+  }
+
+  private lookupFileMetrics(path: string): FileMetricsData | undefined {
+    let metrics = this.fileMetricsMap.get(path);
+    if (!metrics && !path.startsWith('/')) metrics = this.fileMetricsMap.get('/' + path);
+    if (!metrics && path.startsWith('/')) metrics = this.fileMetricsMap.get(path.substring(1));
+    return metrics;
+  }
+
+  getCohesionCountEntries(counts: Record<string, number> | undefined): Array<{ label: string; count: number }> {
+    if (!counts) return [];
+    return Object.entries(counts).map(([label, count]) => ({ label, count }));
   }
 
   getFileName(path: string): string {
@@ -1884,6 +1578,28 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   formatLabel(key: string): string {
     return key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  }
+
+  // Metric acronyms follow the paper's own notation: CCPm/CCPp (module vs.
+  // package-level Conceptual Cohesion) and SCPm (Structural Cohesion,
+  // module-level only) - not a plain uppercase of the metric id.
+  formatMetricLabel(metricId: string): string {
+    if (metricId === 'ccpm') return 'CCPm';
+    if (metricId === 'scpm') return 'SCPm';
+    if (metricId === 'ccpp') return 'CCPp';
+    return metricId.toUpperCase();
+  }
+
+  // Same color per relation type as its "Pairs via ..." breakdown card.
+  relationColorClass(relation: string): string {
+    switch (relation) {
+      case 'MV': return 'text-violet-600';
+      case 'MF': return 'text-rose-600';
+      case 'ML': return 'text-teal-600';
+      case 'MC': return 'text-pink-600';
+      case 'MD': return 'text-indigo-600';
+      default: return 'text-gray-600';
+    }
   }
 
   formatValue(value: any): string {
@@ -1929,12 +1645,8 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   getTotalFiles(): number {
     for (const metric of this.allMetrics) {
-      if (metric.analyzer_id === 'ccpm' || metric.analyzer_id === 'scpm' || metric.analyzer_id === 'fcpm') {
+      if (metric.analyzer_id === 'ccpm' || metric.analyzer_id === 'scpm') {
         const files = (metric as any).details?.files;
-        console.log(`[getTotalFiles] metric=${metric.analyzer_id}, details keys=`, Object.keys((metric as any).details || {}));
-        console.log(`[getTotalFiles] files=`, files);
-        console.log(`[getTotalFiles] files keys=`, files ? Object.keys(files) : 'no files');
-        console.log(`[getTotalFiles] summary=`, (metric as any).details?.summary);
         if (files) return Object.keys(files).length;
       }
     }
@@ -1943,12 +1655,8 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   getTotalPackages(): number {
     for (const metric of this.allMetrics) {
-      if (metric.analyzer_id === 'fcpp' || metric.analyzer_id === 'scpp' || metric.analyzer_id === 'ccpp') {
+      if (metric.analyzer_id === 'ccpp') {
         const packages = (metric as any).details?.packages;
-        console.log(`[getTotalPackages] metric=${metric.analyzer_id}, details keys=`, Object.keys((metric as any).details || {}));
-        console.log(`[getTotalPackages] packages=`, packages);
-        console.log(`[getTotalPackages] packages keys=`, packages ? Object.keys(packages) : 'no packages');
-        console.log(`[getTotalPackages] summary=`, (metric as any).details?.summary);
         if (packages) return Object.keys(packages).length;
       }
     }
