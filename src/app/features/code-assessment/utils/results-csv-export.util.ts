@@ -76,12 +76,12 @@ interface ModuleMetricCsvRow extends CsvRow {
   pairs_via_library_calls: number | undefined;
   pairs_via_config: number | undefined;
   pairs_via_data_columns: number | undefined;
-  scpm_diagnosis: string;
-  scpm_recommendation: string;
-  // Pre-rework SCPM (direct variable/file sharing only, no per-type
-  // closure, no library calls/config/data columns) - kept for comparison
-  // against the current LCC+_ML formula above.
-  legacy_scpm_score: number | undefined;
+  // LCC: the pre-rework SCPM score and connected pairs (direct variable/file
+  // sharing only, no per-type transitive closure, no library calls/config/
+  // data columns) - kept for comparison against the current LCC+_ML formula
+  // above.
+  lcc_score: number | undefined;
+  lcc_shared_pairs: string;
 }
 
 // CCPP - Conceptual Cohesion of Pipeline Packages (1-5 scale, like the UI's
@@ -149,9 +149,8 @@ const MODULE_COLUMNS: CsvColumn[] = [
   { key: "pairs_via_library_calls", label: "Pairs via Library Calls" },
   { key: "pairs_via_config", label: "Pairs via Config" },
   { key: "pairs_via_data_columns", label: "Pairs via Data Columns" },
-  { key: "scpm_diagnosis", label: "SCPm Diagnosis" },
-  { key: "scpm_recommendation", label: "SCPm Recommendation" },
-  { key: "legacy_scpm_score", label: "Legacy SCPm Score (0-1)" },
+  { key: "lcc_score", label: "LCC" },
+  { key: "lcc_shared_pairs", label: "Shared Pairs LCC" },
 ];
 
 const PACKAGE_COLUMNS: CsvColumn[] = [
@@ -247,7 +246,6 @@ function buildModuleRows(
   const ccpmByFile = collectFiles(ccpmMetric);
   const scpmByFile = collectFiles(scpmMetric);
   const ccpmMessages = ccpmMetric ? extractGroupedMessages(ccpmMetric.messages).byFile : {};
-  const scpmMessages = scpmMetric ? extractGroupedMessages(scpmMetric.messages).byFile : {};
 
   const filePaths = Array.from(new Set([...Object.keys(ccpmByFile), ...Object.keys(scpmByFile)])).sort();
 
@@ -257,7 +255,6 @@ function buildModuleRows(
     const breakdown = asRecord(scpmData?.["breakdown"]);
     const legacy = asRecord(scpmData?.["legacy"]);
     const [ccpmMessage] = findMessagesForEntity(ccpmMessages, filePath);
-    const [scpmMessage] = findMessagesForEntity(scpmMessages, filePath);
 
     return {
       session_id: sessionId,
@@ -280,7 +277,7 @@ function buildModuleRows(
       possible_pairs: getNumber(scpmData, "n_possible_pairs"),
       shared_pairs_count: getNumber(scpmData, "n_shared_pairs"),
       shared_pairs: safeJoinArray(
-        getStringPairArray(scpmData, "shared_pairs").map(([a, b]) => `${a}↔${b}`),
+        getStringPairArray(scpmData, "shared_pairs").map(([a, b]) => `${a} <-> ${b}`),
       ),
       disconnected_methods_count:
         getNumber(scpmData, "n_disconnected_methods") ??
@@ -295,9 +292,10 @@ function buildModuleRows(
       pairs_via_library_calls: getNumber(breakdown, "pairs_via_library_calls"),
       pairs_via_config: getNumber(breakdown, "pairs_via_config"),
       pairs_via_data_columns: getNumber(breakdown, "pairs_via_data_columns"),
-      scpm_diagnosis: scpmMessage?.diagnosis ?? "",
-      scpm_recommendation: scpmMessage?.recommendation ?? "",
-      legacy_scpm_score: getNumber(legacy, "scpm"),
+      lcc_score: getNumber(legacy, "scpm"),
+      lcc_shared_pairs: safeJoinArray(
+        getStringPairArray(legacy, "shared_pairs").map(([a, b]) => `${a} <-> ${b}`),
+      ),
     };
   });
 }
@@ -531,7 +529,9 @@ function escapeCsv(value: CsvValue): string {
 async function createZipBlob(files: Array<{ name: string; content: string }>): Promise<Blob> {
   const zip = new JSZip();
   for (const file of files) {
-    zip.file(file.name, file.content);
+    // UTF-8 BOM so Excel auto-detects the encoding instead of defaulting to
+    // the system codepage, which otherwise mangles non-ASCII characters.
+    zip.file(file.name, "﻿" + file.content);
   }
   return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }
