@@ -16,6 +16,8 @@ interface IndexedDifference {
  * The differences that count: one collapsible card per difference (default
  * view) or the 7-column table. The perspective filter and the text search
  * apply to both views; neither reorders the list (the order is the core's).
+ * The controls are plain HTML with Tailwind (the PrimeNG theme is overridden
+ * by the global styles).
  */
 @Component({
   selector: "app-dsd-differences",
@@ -25,12 +27,11 @@ interface IndexedDifference {
       <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-4">
         <div class="flex items-center gap-2">
           <h3 id="dsd-differences-title" class="text-lg font-bold m-0" style="color: rgb(0, 32, 96);">Differences</h3>
-          <span class="text-sm text-gray-500">({{ differences.length }})</span>
+          <span id="dsd-differences-count" class="text-sm text-gray-500" aria-live="polite">{{ countLabel }}</span>
           <button
             type="button"
             (click)="help.emit()"
-            pTooltip="What does each column and code mean?"
-            tooltipPosition="top"
+            title="What does each column and code mean?"
             aria-label="What does each column and code mean?"
             class="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             style="background-color: rgba(0, 32, 96, 0.1); color: rgb(0, 32, 96);">
@@ -39,34 +40,43 @@ interface IndexedDifference {
         </div>
 
         <div *ngIf="differences.length > 0" class="flex flex-col md:flex-row md:items-center gap-3">
-          <p-selectButton
-            [options]="viewOptions"
-            [(ngModel)]="view"
-            optionLabel="label"
-            optionValue="value"
-            [allowEmpty]="false"
-            ariaLabelledBy="dsd-differences-title">
-          </p-selectButton>
-          <p-dropdown
-            [options]="perspectiveOptions"
+          <!-- Cards | Table: segmented control -->
+          <div role="group" aria-label="View" class="inline-flex h-10 flex-shrink-0 rounded-lg border border-gray-300 bg-white overflow-hidden">
+            <button
+              *ngFor="let option of viewOptions; let first = first"
+              type="button"
+              (click)="view = option.value"
+              [attr.aria-pressed]="view === option.value"
+              class="px-4 text-sm font-medium flex items-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+              [class.border-l]="!first"
+              [class.border-gray-300]="!first"
+              [ngClass]="view === option.value ? 'bg-[rgb(0,32,96)] text-white' : 'bg-white text-gray-700 hover:bg-gray-50'">
+              <i class="pi text-xs" [ngClass]="option.icon" aria-hidden="true"></i>
+              {{ option.label }}
+            </button>
+          </div>
+
+          <!-- Perspective filter -->
+          <select
             [(ngModel)]="selectedPerspective"
-            (onChange)="applyFilters()"
-            [showClear]="true"
-            placeholder="All perspectives"
-            ariaLabel="Filter by perspective"
-            styleClass="w-full md:w-52">
-          </p-dropdown>
-          <span class="p-input-icon-left w-full md:w-56">
-            <i class="pi pi-search" aria-hidden="true"></i>
+            (ngModelChange)="applyFilters()"
+            aria-label="Filter by perspective"
+            class="h-10 w-full md:w-52 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+            <option [ngValue]="null">All perspectives</option>
+            <option *ngFor="let perspective of perspectiveOptions" [ngValue]="perspective">{{ perspective }}</option>
+          </select>
+
+          <!-- Search: icon on the left, inside the field -->
+          <div class="relative w-full md:w-56">
+            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none" aria-hidden="true"></i>
             <input
-              pInputText
-              type="text"
-              class="w-full"
+              type="search"
+              class="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Search"
               aria-label="Search in the differences"
               [(ngModel)]="searchText"
               (input)="applyFilters()">
-          </span>
+          </div>
         </div>
       </div>
 
@@ -126,9 +136,9 @@ export class DsdDifferencesComponent implements OnChanges {
   @Input() dictionary: DsdDictionary | null = null;
   @Output() help = new EventEmitter<void>();
 
-  readonly viewOptions: Array<{ label: string; value: DsdView }> = [
-    { label: "Cards", value: "cards" },
-    { label: "Table", value: "table" },
+  readonly viewOptions: Array<{ label: string; value: DsdView; icon: string }> = [
+    { label: "Cards", value: "cards", icon: "pi-th-large" },
+    { label: "Table", value: "table", icon: "pi-table" },
   ];
 
   view: DsdView = "cards";
@@ -147,6 +157,12 @@ export class DsdDifferencesComponent implements OnChanges {
       this.expanded = new Set<number>();    // every card starts closed
       this.applyFilters();
     }
+  }
+
+  /** "(4)" with every difference visible; "1 of 4" when the filters leave fewer. */
+  get countLabel(): string {
+    const total = this.differences.length;
+    return this.filtered.length < total ? `${this.filtered.length} of ${total}` : `(${total})`;
   }
 
   applyFilters(): void {

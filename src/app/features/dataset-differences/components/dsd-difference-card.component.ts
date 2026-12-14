@@ -84,7 +84,8 @@ import { DsdDifference, perspectiveClasses } from "../models/dataset-differences
           <div *ngIf="learnMore" [id]="learnId"
                class="mt-3 bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg border-2 border-blue-200 overflow-hidden">
             <div class="px-4 py-2 bg-blue-600 text-white">
-              <h4 class="font-bold text-sm m-0">{{ difference.code }} in the taxonomy v0.1</h4>
+              <!-- text-white on the heading itself: the global styles give every h1-h6 a dark colour -->
+              <h4 class="font-bold text-sm text-white m-0">{{ difference.code }} in the taxonomy v0.1</h4>
             </div>
             <div class="p-4 space-y-3">
               <div *ngIf="taxonomyPath" class="bg-white rounded-lg p-3 border border-gray-200">

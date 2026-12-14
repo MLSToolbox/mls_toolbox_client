@@ -12,9 +12,7 @@ import { statusPill } from "../models/dataset-differences.models";
     <span
       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold whitespace-nowrap"
       [ngClass]="toneClasses"
-      [pTooltip]="meaning || ''"
-      [tooltipDisabled]="!meaning"
-      tooltipPosition="bottom"
+      [attr.title]="meaning || null"
       [attr.aria-label]="'Comparison status: ' + pill.label + ' (' + status + ')'">
       <span class="w-2 h-2 rounded-full" [ngClass]="dotClass"></span>
       {{ pill.label }}

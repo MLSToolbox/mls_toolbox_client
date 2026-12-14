@@ -65,9 +65,8 @@ import { DsdSelectedVersion } from "../models/dataset-differences.models";
         Name <span class="text-gray-400 font-normal">(optional)</span>
       </label>
       <input
-        pInputText
         type="text"
-        class="w-full"
+        class="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
         [id]="inputId"
         maxlength="100"
         [disabled]="disabled"

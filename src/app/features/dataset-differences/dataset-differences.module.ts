@@ -4,13 +4,9 @@ import { FormsModule } from "@angular/forms";
 import { SharedModule } from "@shared/shared.module";
 import { DatasetDifferencesRoutingModule } from "./dataset-differences-routing.module";
 
-// PrimeNG (imported here only, not in the shared modules)
-import { TableModule } from "primeng/table";
-import { DialogModule } from "primeng/dialog";
-import { DropdownModule } from "primeng/dropdown";
-import { InputTextModule } from "primeng/inputtext";
-import { TooltipModule } from "primeng/tooltip";
-import { SelectButtonModule } from "primeng/selectbutton";
+// No PrimeNG components: its theme is in a CSS layer that the global styles
+// override, so the controls of this module are plain HTML with Tailwind
+// (as in Code Assessment). Only the primeicons font is used.
 
 // Pages
 import { DatasetDifferencesPageComponent } from "./pages/dataset-differences-page.component";
@@ -46,12 +42,6 @@ import { DsdDictionaryDialogComponent } from "./components/dsd-dictionary-dialog
     CommonModule,
     FormsModule,
     SharedModule,
-    TableModule,
-    DialogModule,
-    DropdownModule,
-    InputTextModule,
-    TooltipModule,
-    SelectButtonModule,
     DatasetDifferencesRoutingModule,
   ],
 })

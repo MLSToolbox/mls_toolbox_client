@@ -1,4 +1,4 @@
-import { Component, OnDestroy } from "@angular/core";
+import { Component, ElementRef, OnDestroy, ViewChild } from "@angular/core";
 import { saveAs } from "file-saver";
 import { Observable, Subject } from "rxjs";
 import { switchMap, takeUntil, tap } from "rxjs/operators";
@@ -48,6 +48,9 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
   dictionaryLoading = false;
   dictionaryError: string | null = null;
   showDictionary = false;
+
+  /** The error shown next to the Compare button (upload view). */
+  @ViewChild("compareError") compareError?: ElementRef<HTMLElement>;
 
   constructor(private dsdService: DatasetDifferencesService) {}
 
@@ -150,7 +153,22 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
         }
         this.phase = "upload";
         this.error = await this.dsdService.toErrorMessage(err);
+        this.showCompareError();
       },
+    });
+  }
+
+  /**
+   * After a failed upload or comparison the page goes back from "Comparing..." to the upload view, and the scroll can
+   * be anywhere: bring the error (next to the Compare button) into view and give it the focus.
+   */
+  private showCompareError(): void {
+    setTimeout(() => {
+      const alert = this.compareError?.nativeElement.querySelector<HTMLElement>("[role=alert]");
+      if (!alert) return;
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      alert.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      alert.focus({ preventScroll: true });
     });
   }
 
