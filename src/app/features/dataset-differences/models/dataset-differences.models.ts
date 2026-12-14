@@ -169,3 +169,44 @@ export const PERSPECTIVE_CLASSES: Record<string, string> = {
 export function perspectiveClasses(perspective: string): string {
   return PERSPECTIVE_CLASSES[perspective] || "bg-gray-50 text-gray-700 border-gray-200";
 }
+
+/**
+ * Short summary of a detail for the header of its card: the first sentence,
+ * without the final full stop and without the parenthesis at its end, if any.
+ * "The citation changed (Citation section, BibTeX entry or CITATION file)."
+ * gives "The citation changed". A full stop inside a parenthesis or inside a
+ * word ("v1.0", "rai:") does not end the sentence.
+ */
+export function detailSummary(detail: string | null | undefined): string {
+  const text = (detail || "").trim();
+  let depth = 0;
+  let end = text.length;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "(") {
+      depth++;
+    } else if (ch === ")") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0 && ".!?".includes(ch) && (i + 1 === text.length || /\s/.test(text[i + 1]))) {
+      end = i;
+      break;
+    }
+  }
+  let sentence = text.slice(0, end).trim();
+  if (sentence.endsWith(")")) {
+    // drop the balanced parenthesis at the end
+    let level = 0;
+    for (let i = sentence.length - 1; i >= 0; i--) {
+      if (sentence[i] === ")") {
+        level++;
+      } else if (sentence[i] === "(" && --level === 0) {
+        const head = sentence.slice(0, i).trim();
+        if (head) {
+          sentence = head;
+        }
+        break;
+      }
+    }
+  }
+  return sentence;
+}

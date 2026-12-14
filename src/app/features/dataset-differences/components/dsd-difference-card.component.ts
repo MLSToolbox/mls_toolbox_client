@@ -1,9 +1,10 @@
 import { Component, EventEmitter, Input, Output } from "@angular/core";
-import { DsdDifference, perspectiveClasses } from "../models/dataset-differences.models";
+import { DsdDifference, detailSummary, perspectiveClasses } from "../models/dataset-differences.models";
 
 /**
  * One difference as a collapsible card, like the metric cards of Code
- * Assessment: chevron, code · name and the perspective badge in the header;
+ * Assessment: chevron, code · name, the file and a one-line summary of the
+ * detail (hidden on narrow screens) and the perspective badge in the header;
  * column or file, values, detail and "Learn more" (taxonomy path and the
  * definition of the code) in the body.
  */
@@ -32,6 +33,9 @@ import { DsdDifference, perspectiveClasses } from "../models/dataset-differences
             <span *ngIf="difference.column_or_file && !expanded" class="text-sm text-gray-500 font-mono truncate max-w-xs">
               {{ difference.column_or_file }}
             </span>
+            <!-- what changed, in one line: tells apart cards with the same code and file; the whole detail in the tooltip -->
+            <span *ngIf="summary" class="max-md:hidden grow basis-40 min-w-0 truncate text-sm text-gray-500"
+                  [title]="difference.detail">{{ summary }}</span>
           </span>
           <span class="flex-shrink-0 px-2.5 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap"
                 [ngClass]="badgeClasses">
@@ -47,25 +51,36 @@ import { DsdDifference, perspectiveClasses } from "../models/dataset-differences
             <dd class="font-mono text-gray-900 break-all">{{ difference.column_or_file }}</dd>
           </ng-container>
 
+          <!-- long values and details are clamped to 3 lines, with "Show more" -->
           <ng-container *ngIf="hasA && hasB">
             <dt class="font-medium text-gray-500">Value A &rarr; Value B</dt>
-            <dd class="text-gray-900 break-all">
-              <span class="font-mono px-1.5 py-0.5 rounded bg-red-50 text-red-800">{{ difference.value_a }}</span>
-              <span class="mx-2 text-gray-400" aria-label="changed to">&rarr;</span>
-              <span class="font-mono px-1.5 py-0.5 rounded bg-green-50 text-green-800">{{ difference.value_b }}</span>
+            <dd class="text-gray-900 min-w-0 flex flex-wrap items-start gap-x-2 gap-y-1">
+              <app-dsd-expandable-text class="max-w-full" [text]="difference.value_a"
+                                       boxClass="px-1.5 py-0.5 rounded bg-red-50" textClass="font-mono text-red-800 break-all">
+              </app-dsd-expandable-text>
+              <span class="text-gray-400 leading-6" aria-label="changed to">&rarr;</span>
+              <app-dsd-expandable-text class="max-w-full" [text]="difference.value_b"
+                                       boxClass="px-1.5 py-0.5 rounded bg-green-50" textClass="font-mono text-green-800 break-all">
+              </app-dsd-expandable-text>
             </dd>
           </ng-container>
           <ng-container *ngIf="hasA && !hasB">
             <dt class="font-medium text-gray-500">Value A</dt>
-            <dd class="font-mono text-gray-900 break-all">{{ difference.value_a }}</dd>
+            <dd class="min-w-0">
+              <app-dsd-expandable-text [text]="difference.value_a" textClass="font-mono text-gray-900 break-all"></app-dsd-expandable-text>
+            </dd>
           </ng-container>
           <ng-container *ngIf="!hasA && hasB">
             <dt class="font-medium text-gray-500">Value B</dt>
-            <dd class="font-mono text-gray-900 break-all">{{ difference.value_b }}</dd>
+            <dd class="min-w-0">
+              <app-dsd-expandable-text [text]="difference.value_b" textClass="font-mono text-gray-900 break-all"></app-dsd-expandable-text>
+            </dd>
           </ng-container>
 
           <dt class="font-medium text-gray-500">Detail</dt>
-          <dd class="text-gray-800">{{ difference.detail || '—' }}</dd>
+          <dd class="min-w-0">
+            <app-dsd-expandable-text [text]="difference.detail || '—'" textClass="text-gray-800"></app-dsd-expandable-text>
+          </dd>
         </dl>
 
         <div class="px-5 pb-4">
@@ -125,6 +140,11 @@ export class DsdDifferenceCardComponent {
 
   get hasB(): boolean {
     return !!this.difference.value_b;
+  }
+
+  /** First sentence of the detail, for the header (see detailSummary). */
+  get summary(): string {
+    return detailSummary(this.difference.detail);
   }
 
   get badgeClasses(): string {
