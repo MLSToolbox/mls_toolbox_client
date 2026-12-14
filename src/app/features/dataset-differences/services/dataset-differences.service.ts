@@ -19,6 +19,11 @@ import {
 export class DatasetDifferencesService {
   private readonly baseURL = `${environment.apiUrl}/dsd`;
 
+  /** 0 = network error; 502/503/504 = the gateway could not reach the service. */
+  private static readonly UNAVAILABLE_STATUSES = [0, 502, 503, 504];
+  private static readonly UNAVAILABLE_MESSAGE =
+    "The comparison service is not available right now. Please try again in a few minutes.";
+
   /** The dictionary does not change while the page is open: ask for it once. */
   private dictionary$: Observable<DsdDictionary> | null = null;
 
@@ -99,11 +104,14 @@ export class DatasetDifferencesService {
       return "Unexpected error.";
     }
 
-    if (error.status === 0) {
-      return "Could not reach the server. Check your network connection and that the service is running.";
-    }
-
     const serverMessage = await this.serverMessage(error.error);
+
+    // Network error or the gateway cannot reach the service: a friendly message for the user, the
+    // technical text (e.g. the HTTPConnectionPool error of the gateway) only in the console.
+    if (DatasetDifferencesService.UNAVAILABLE_STATUSES.includes(error.status)) {
+      console.error("Dataset differences service not available:", error.status, serverMessage || error.message);
+      return DatasetDifferencesService.UNAVAILABLE_MESSAGE;
+    }
 
     if (error.status === 413) {
       return serverMessage

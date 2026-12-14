@@ -1,0 +1,144 @@
+import { Component, EventEmitter, Input, Output } from "@angular/core";
+import { DsdDifference, perspectiveClasses } from "../models/dataset-differences.models";
+
+/**
+ * One difference as a collapsible card, like the metric cards of Code
+ * Assessment: chevron, code · name and the perspective badge in the header;
+ * column or file, values, detail and "Learn more" (taxonomy path and the
+ * definition of the code) in the body.
+ */
+@Component({
+  selector: "app-dsd-difference-card",
+  template: `
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <h3 class="m-0">
+        <button
+          type="button"
+          class="w-full px-5 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 hover:from-blue-100 hover:to-indigo-100 transition-colors text-left flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+          [class.border-b]="expanded"
+          [class.border-gray-200]="expanded"
+          [attr.aria-expanded]="expanded"
+          [attr.aria-controls]="bodyId"
+          [id]="headerId"
+          (click)="expandedChange.emit(!expanded)">
+          <svg class="w-5 h-5 text-gray-600 transition-transform flex-shrink-0" [class.rotate-90]="expanded"
+               fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+          </svg>
+          <span class="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
+            <span class="font-mono font-bold" style="color: rgb(0, 32, 96);">{{ difference.code }}</span>
+            <span class="text-gray-400" aria-hidden="true">&middot;</span>
+            <span class="font-semibold text-gray-900">{{ difference.difference }}</span>
+            <span *ngIf="difference.column_or_file && !expanded" class="text-sm text-gray-500 font-mono truncate max-w-xs">
+              {{ difference.column_or_file }}
+            </span>
+          </span>
+          <span class="flex-shrink-0 px-2.5 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap"
+                [ngClass]="badgeClasses">
+            {{ difference.perspective || 'No perspective' }}
+          </span>
+        </button>
+      </h3>
+
+      <div *ngIf="expanded" [id]="bodyId" role="region" [attr.aria-labelledby]="headerId">
+        <dl class="px-5 py-4 grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-x-4 gap-y-3 text-sm">
+          <ng-container *ngIf="difference.column_or_file">
+            <dt class="font-medium text-gray-500">Column or file</dt>
+            <dd class="font-mono text-gray-900 break-all">{{ difference.column_or_file }}</dd>
+          </ng-container>
+
+          <ng-container *ngIf="hasA && hasB">
+            <dt class="font-medium text-gray-500">Value A &rarr; Value B</dt>
+            <dd class="text-gray-900 break-all">
+              <span class="font-mono px-1.5 py-0.5 rounded bg-red-50 text-red-800">{{ difference.value_a }}</span>
+              <span class="mx-2 text-gray-400" aria-label="changed to">&rarr;</span>
+              <span class="font-mono px-1.5 py-0.5 rounded bg-green-50 text-green-800">{{ difference.value_b }}</span>
+            </dd>
+          </ng-container>
+          <ng-container *ngIf="hasA && !hasB">
+            <dt class="font-medium text-gray-500">Value A</dt>
+            <dd class="font-mono text-gray-900 break-all">{{ difference.value_a }}</dd>
+          </ng-container>
+          <ng-container *ngIf="!hasA && hasB">
+            <dt class="font-medium text-gray-500">Value B</dt>
+            <dd class="font-mono text-gray-900 break-all">{{ difference.value_b }}</dd>
+          </ng-container>
+
+          <dt class="font-medium text-gray-500">Detail</dt>
+          <dd class="text-gray-800">{{ difference.detail || '—' }}</dd>
+        </dl>
+
+        <div class="px-5 pb-4">
+          <button
+            type="button"
+            (click)="learnMore = !learnMore"
+            [attr.aria-expanded]="learnMore"
+            [attr.aria-controls]="learnId"
+            class="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            {{ learnMore ? 'Hide details' : 'Learn more' }}
+          </button>
+
+          <div *ngIf="learnMore" [id]="learnId"
+               class="mt-3 bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg border-2 border-blue-200 overflow-hidden">
+            <div class="px-4 py-2 bg-blue-600 text-white">
+              <h4 class="font-bold text-sm m-0">{{ difference.code }} in the taxonomy v0.1</h4>
+            </div>
+            <div class="p-4 space-y-3">
+              <div *ngIf="taxonomyPath" class="bg-white rounded-lg p-3 border border-gray-200">
+                <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">Path in the taxonomy</div>
+                <p class="text-sm text-gray-800 m-0">{{ taxonomyPath }}</p>
+              </div>
+              <div class="bg-white rounded-lg p-3 border border-gray-200">
+                <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">Definition</div>
+                <p class="text-sm m-0" [class.text-gray-800]="definition" [class.text-gray-500]="!definition">
+                  {{ definition || 'Definition not available right now.' }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `,
+  standalone: false,
+})
+export class DsdDifferenceCardComponent {
+  @Input() difference!: DsdDifference;
+  /** Position in the list, to build unique ids for aria-controls. */
+  @Input() index = 0;
+  @Input() expanded = false;
+  @Output() expandedChange = new EventEmitter<boolean>();
+  /** "Schema › Column Set › Column › Renamed column"; null if the dictionary is not available. */
+  @Input() taxonomyPath: string | null = null;
+  /** Short definition of the code; null if the dictionary is not available. */
+  @Input() definition: string | null = null;
+
+  learnMore = false;
+
+  get hasA(): boolean {
+    return !!this.difference.value_a;
+  }
+
+  get hasB(): boolean {
+    return !!this.difference.value_b;
+  }
+
+  get badgeClasses(): string {
+    return perspectiveClasses(this.difference.perspective);
+  }
+
+  get headerId(): string {
+    return `dsd-card-${this.index}-header`;
+  }
+
+  get bodyId(): string {
+    return `dsd-card-${this.index}-body`;
+  }
+
+  get learnId(): string {
+    return `dsd-card-${this.index}-learn`;
+  }
+}

@@ -10,6 +10,13 @@ interface DictionaryEntry {
   meaning: string;
 }
 
+interface CodeView {
+  code: string;
+  name: string;
+  path: string | null;
+  definition: string | null;
+}
+
 interface DictionaryView {
   title: string;
   about: string | null;
@@ -61,6 +68,35 @@ interface DictionaryView {
             </tbody>
           </table>
         </section>
+
+        <!-- Codes of the taxonomy v0.1: names and paths come from the tree of the core -->
+        <section *ngIf="codes.length > 0" class="mb-2">
+          <button
+            type="button"
+            class="w-full flex items-center gap-2 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+            [attr.aria-expanded]="showCodes"
+            aria-controls="dsd-dictionary-codes"
+            (click)="showCodes = !showCodes">
+            <svg class="w-4 h-4 text-gray-600 transition-transform flex-shrink-0" [class.rotate-90]="showCodes"
+                 fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+            </svg>
+            <span class="text-base font-bold" style="color: rgb(0, 32, 96);">Codes of the taxonomy v0.1</span>
+            <span class="text-sm text-gray-500">({{ codes.length }})</span>
+          </button>
+          <table *ngIf="showCodes" id="dsd-dictionary-codes" class="w-full text-sm border border-gray-200 rounded mt-1">
+            <tbody>
+              <tr *ngFor="let c of codes" class="border-t border-gray-100 align-top">
+                <td class="py-2 px-3 font-mono font-semibold whitespace-nowrap w-20" style="color: rgb(0, 32, 96);">{{ c.code }}</td>
+                <td class="py-2 px-3">
+                  <div class="font-semibold text-gray-900">{{ c.name }}</div>
+                  <div *ngIf="c.path" class="text-xs text-gray-500 mb-1">{{ c.path }}</div>
+                  <div class="text-gray-700">{{ c.definition || 'Definition not available right now.' }}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
       </div>
     </p-dialog>
   `,
@@ -74,11 +110,27 @@ export class DsdDictionaryDialogComponent {
 
   dictionary: DsdDictionary | null = null;
   sections: DictionaryView[] = [];
+  codes: CodeView[] = [];
+  showCodes = false;
 
   @Input("dictionary")
   set dictionaryInput(value: DsdDictionary | null) {
     this.dictionary = value;
     this.sections = value ? this.buildSections(value) : [];
+    this.codes = value ? this.buildCodes(value) : [];
+  }
+
+  /** Every code in the order of the tree (taxonomy_v01), with its definition from `codes`. */
+  private buildCodes(d: DsdDictionary): CodeView[] {
+    const tree = d.taxonomy_v01 || {};
+    const definitions = d.codes || {};
+    const order = [...Object.keys(tree), ...Object.keys(definitions).filter((k) => k !== "_about" && !(k in tree))];
+    return order.map((code) => ({
+      code,
+      name: tree[code]?.name ?? "",
+      path: tree[code]?.path ?? null,
+      definition: definitions[code] ?? null,
+    }));
   }
 
   private buildSections(d: DsdDictionary): DictionaryView[] {

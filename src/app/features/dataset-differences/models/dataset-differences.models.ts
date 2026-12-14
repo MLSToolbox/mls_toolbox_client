@@ -63,7 +63,16 @@ export interface DsdComparison {
 /** A section of the dictionary: `{key: meaning}`, with an optional `_about`. */
 export type DsdDictionarySection = Record<string, string>;
 
-/** Content of `GET /dsd/dictionary` (dictionary_en.json of the core). */
+/** One code of the taxonomy v0.1, as the core computes it from its tree (names are never copied here). */
+export interface DsdTaxonomyNode {
+  name: string;
+  parent: string | null;
+  dimension: string;
+  /** "Dimension › parent › ... › name", e.g. "Schema › Column Set › Column › Renamed column". */
+  path: string;
+}
+
+/** Content of `GET /dsd/dictionary` (dictionary_en.json of the core plus the taxonomy tree). */
 export interface DsdDictionary {
   _about?: string;
   header?: DsdDictionarySection;
@@ -71,7 +80,29 @@ export interface DsdDictionary {
   differences?: DsdDictionarySection;
   perspective_values?: DsdDictionarySection;
   not_included?: DsdDictionarySection;
+  /** Short definition of every code of the taxonomy v0.1. */
+  codes?: DsdDictionarySection;
+  /** Name, parent, dimension and path of every code, in the order of the tree. */
+  taxonomy_v01?: Record<string, DsdTaxonomyNode>;
 }
+
+/** The three steps of the page. */
+export interface DsdStep {
+  number: number;
+  label: string;
+}
+
+export type DsdStepState = "done" | "current" | "pending";
+
+/** A node of the file tree of one version (built from the paths of the upload). */
+export interface DsdFileNode {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  children: DsdFileNode[];
+}
+
+export type DsdView = "cards" | "table";
 
 export type DsdDifferenceKey = keyof DsdDifference;
 
@@ -99,3 +130,42 @@ export interface DsdSelectedVersion {
 }
 
 export type DsdPageStep = "upload" | "comparing" | "result";
+
+/** Readable label and colour of a comparison status (see `statusPill`). */
+export interface DsdStatusPill {
+  label: string;
+  tone: "green" | "amber" | "red" | "gray";
+}
+
+/** Statuses of the service and how the page shows them; any other value is shown as it comes, in gray. */
+export function statusPill(status: string | null | undefined): DsdStatusPill {
+  switch (status) {
+    case "ok":
+      return { label: "OK", tone: "green" };
+    case "identical_content":
+      return { label: "Identical data", tone: "green" };
+    case "too_large":
+    case "mixed_columns":
+    case "no_data":
+    case "absent_old":
+    case "absent_new":
+      return { label: "Not compared", tone: "amber" };
+    case "parse_failed":
+    case "download_failed":
+      return { label: "Error", tone: "red" };
+    default:
+      return { label: status || "unknown", tone: "gray" };
+  }
+}
+
+/** Soft colour of each perspective (Tailwind classes), coherent with the rest of the page. */
+export const PERSPECTIVE_CLASSES: Record<string, string> = {
+  "Related Information": "bg-violet-50 text-violet-700 border-violet-200",
+  "Schema": "bg-blue-50 text-blue-700 border-blue-200",
+  "Instances": "bg-teal-50 text-teal-700 border-teal-200",
+  "Storage": "bg-orange-50 text-orange-700 border-orange-200",
+};
+
+export function perspectiveClasses(perspective: string): string {
+  return PERSPECTIVE_CLASSES[perspective] || "bg-gray-50 text-gray-700 border-gray-200";
+}

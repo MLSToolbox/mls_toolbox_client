@@ -1,15 +1,19 @@
 import { Component, OnDestroy } from "@angular/core";
 import { saveAs } from "file-saver";
-import { Subject } from "rxjs";
+import { Observable, Subject } from "rxjs";
 import { switchMap, takeUntil, tap } from "rxjs/operators";
 import { DatasetDifferencesService } from "../services/dataset-differences.service";
 import {
   DsdComparison,
   DsdDictionary,
-  DsdPageStep,
   DsdSelectedVersion,
+  DsdStep,
+  DsdStepState,
   DsdUploadResponse,
 } from "../models/dataset-differences.models";
+
+/** What the page is doing: choosing zips, uploading, comparing or showing the result. */
+type Phase = "upload" | "uploading" | "comparing" | "result";
 
 @Component({
   selector: "app-dataset-differences-page",
@@ -21,13 +25,22 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
   /** Cancels a running upload/compare when the user starts again. */
   private cancel$ = new Subject<void>();
 
-  step: DsdPageStep = "upload";
+  readonly steps: DsdStep[] = [
+    { number: 1, label: "Upload versions" },
+    { number: 2, label: "Compare" },
+    { number: 3, label: "Results" },
+  ];
+
+  phase: Phase = "upload";
+  /** Step where the last error happened (it stays current, without a check). */
+  failedStep: 1 | 2 | null = null;
+
   versionA: DsdSelectedVersion = { file: null, name: "" };
   versionB: DsdSelectedVersion = { file: null, name: "" };
 
+  /** Upload of the current zips; kept after a failed comparison to retry without uploading again. */
   uploadResponse: DsdUploadResponse | null = null;
   comparison: DsdComparison | null = null;
-  comparingMessage = "Uploading the zip files...";
   error: string | null = null;
   isDownloading = false;
 
@@ -45,18 +58,43 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     this.destroy$.complete();
   }
 
-  get canCompare(): boolean {
-    return !!this.versionA.file && !!this.versionB.file && this.step === "upload";
+  /** State of each step for the stepper. */
+  get stepStates(): DsdStepState[] {
+    switch (this.phase) {
+      case "result":
+        return ["done", "done", "current"];
+      case "comparing":
+        return ["done", "current", "pending"];
+      case "uploading":
+        return ["current", "pending", "pending"];
+      default:
+        // Choosing zips; if the comparison failed after a good upload, "Compare" stays current.
+        return this.failedStep === 2 && this.uploadResponse
+          ? ["done", "current", "pending"]
+          : ["current", "pending", "pending"];
+    }
   }
 
-  /** Meaning of the comparison status, from the dictionary (null if "ok" or unknown). */
+  get isBusy(): boolean {
+    return this.phase === "uploading" || this.phase === "comparing";
+  }
+
+  get canCompare(): boolean {
+    return !!this.versionA.file && !!this.versionB.file && this.phase === "upload";
+  }
+
+  get busyMessage(): string {
+    return this.phase === "uploading" ? "Uploading the zip files..." : "Comparing the two versions...";
+  }
+
+  /** Meaning of the comparison status, from the dictionary (null if "ok", unknown or not available). */
   get statusMeaning(): string | null {
     const status = this.comparison?.header.comparison_status;
     if (!status || status === "ok") return null;
     return this.dictionary?.comparison_status_values?.[status] ?? null;
   }
 
-  /** Why the table is empty, when the status is not "ok". */
+  /** Why the list is empty, when the status is not "ok". */
   get emptyReason(): string | null {
     const status = this.comparison?.header.comparison_status;
     if (!status || status === "ok") return null;
@@ -64,42 +102,56 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     return meaning ? `Comparison status "${status}": ${meaning}` : `Comparison status: "${status}".`;
   }
 
+  /** A new zip or name means a new upload. */
+  onVersionChange(side: "a" | "b", value: DsdSelectedVersion): void {
+    if (side === "a") {
+      this.versionA = value;
+    } else {
+      this.versionB = value;
+    }
+    this.uploadResponse = null;
+    this.failedStep = null;
+  }
+
   onCompare(): void {
     const fileA = this.versionA.file;
     const fileB = this.versionB.file;
-    if (!fileA || !fileB || this.step !== "upload") return;
+    if (!fileA || !fileB || this.phase !== "upload") return;
 
     this.error = null;
-    this.step = "comparing";
-    this.comparingMessage = "Uploading the zip files...";
-
-    this.dsdService
-      .upload(fileA, fileB, this.versionA.name, this.versionB.name)
-      .pipe(
+    let comparison$: Observable<DsdComparison>;
+    if (this.uploadResponse && this.failedStep === 2) {
+      // The same zips were already uploaded: retry only the comparison.
+      this.phase = "comparing";
+      comparison$ = this.dsdService.compare(this.uploadResponse.session_id);
+    } else {
+      this.phase = "uploading";
+      comparison$ = this.dsdService.upload(fileA, fileB, this.versionA.name, this.versionB.name).pipe(
         tap((upload) => {
           this.uploadResponse = upload;
-          this.comparingMessage = "Comparing the two versions...";
+          this.phase = "comparing";
         }),
         switchMap((upload) => this.dsdService.compare(upload.session_id)),
-        takeUntil(this.cancel$),
-        takeUntil(this.destroy$),
-      )
-      .subscribe({
-        next: (comparison) => {
-          this.comparison = comparison;
-          this.step = "result";
-          if (comparison.header.comparison_status !== "ok") {
-            // The dictionary explains why the status is not "ok".
-            this.loadDictionary();
-          }
-        },
-        error: async (err) => {
-          this.error = await this.dsdService.toErrorMessage(err);
-          // Keep the chosen zips so that the user can try again.
+      );
+    }
+    this.failedStep = null;
+
+    comparison$.pipe(takeUntil(this.cancel$), takeUntil(this.destroy$)).subscribe({
+      next: (comparison) => {
+        this.comparison = comparison;
+        this.phase = "result";
+        // For "Learn more" and the status; the page works the same without it.
+        this.loadDictionary();
+      },
+      error: async (err) => {
+        this.failedStep = this.phase === "comparing" ? 2 : 1;
+        if (this.failedStep === 1) {
           this.uploadResponse = null;
-          this.step = "upload";
-        },
-      });
+        }
+        this.phase = "upload";
+        this.error = await this.dsdService.toErrorMessage(err);
+      },
+    });
   }
 
   onDownloadCsv(): void {
@@ -126,7 +178,8 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
 
   onNewComparison(): void {
     this.cancel$.next();
-    this.step = "upload";
+    this.phase = "upload";
+    this.failedStep = null;
     this.versionA = { file: null, name: "" };
     this.versionB = { file: null, name: "" };
     this.uploadResponse = null;
@@ -144,7 +197,28 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     this.error = null;
   }
 
-  /** Asks for the dictionary once; the service keeps it for the next times. */
+  rowsByColumns(side: "a" | "b"): string {
+    const h = this.comparison?.header;
+    if (!h) return "-";
+    const rows = side === "a" ? h.n_rows_a : h.n_rows_b;
+    const columns = side === "a" ? h.n_columns_a : h.n_columns_b;
+    if (rows === null || rows === undefined || columns === null || columns === undefined) {
+      return "not read";
+    }
+    return `${rows.toLocaleString("en-US")} × ${columns.toLocaleString("en-US")}`;
+  }
+
+  dataFiles(side: "a" | "b"): string {
+    const h = this.comparison?.header;
+    const value = side === "a" ? h?.n_files_a : h?.n_files_b;
+    return value === null || value === undefined ? "-" : String(value);
+  }
+
+  /**
+   * Asks for the dictionary once (the service keeps it); never blocks the
+   * comparison. If it fails, the page works without it and it is asked again
+   * the next time the dictionary is opened.
+   */
   private loadDictionary(): void {
     if (this.dictionary || this.dictionaryLoading) return;
     this.dictionaryLoading = true;
