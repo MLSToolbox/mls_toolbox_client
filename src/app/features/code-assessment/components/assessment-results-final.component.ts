@@ -1583,7 +1583,10 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
   }
 
   getFileName(path: string): string {
-    return path.split('/').pop() || path;
+    // For the project root ("/"), there's no name after the last "/" -
+    // fall back to "" rather than the raw path, which would duplicate the
+    // "/" the header template already prepends to this value.
+    return path.split('/').pop() || '';
   }
 
   // Everything up to and including the last "/", so the path and the
