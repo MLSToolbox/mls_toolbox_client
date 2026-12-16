@@ -154,16 +154,17 @@ interface FileMetricsData {
           <div *ngIf="selectedPath && selectedFileData">
             
             <div class="mb-8">
-              <div class="flex items-center gap-3 mb-2">
-                <svg *ngIf="selectedNodeType === 'directory'" class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div class="flex items-center gap-3">
+                <svg *ngIf="selectedNodeType === 'directory'" class="w-6 h-6 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
                 </svg>
-                <svg *ngIf="selectedNodeType === 'file'" class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg *ngIf="selectedNodeType === 'file'" class="w-6 h-6 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                 </svg>
-                <h2 class="text-2xl font-bold" style="color: rgb(0, 32, 96);">{{ getFileName(selectedPath) }}</h2>
+                <h2 class="text-2xl font-bold truncate" style="color: rgb(0, 32, 96);">
+                  <span class="text-sm text-gray-600 font-mono font-normal"><ng-container *ngFor="let segment of getPathSegments(selectedPath)"><span class="text-blue-500">/</span>{{ segment }}</ng-container></span>/{{ getFileName(selectedPath) }}
+                </h2>
               </div>
-              <p class="text-sm text-gray-600 font-mono">{{ selectedPath }}</p>
             </div>
 
             <div *ngIf="Object.keys(selectedFileData).length === 0" class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
@@ -1582,7 +1583,23 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
   }
 
   getFileName(path: string): string {
-    return path.split('/').pop() || path;
+    // For the project root ("/"), there's no name after the last "/" -
+    // fall back to "" rather than the raw path, which would duplicate the
+    // "/" the header template already prepends to this value.
+    return path.split('/').pop() || '';
+  }
+
+  // Everything up to and including the last "/", so the path and the
+  // emphasized file/folder name can sit on a single line instead of two.
+  getPathPrefix(path: string): string {
+    const lastSlash = path.lastIndexOf('/');
+    return lastSlash >= 0 ? path.slice(0, lastSlash + 1) : '';
+  }
+
+  // Directory names in the path prefix, rendered with the template drawing
+  // each "/" separator on its own so it can be colored distinctly.
+  getPathSegments(path: string): string[] {
+    return this.getPathPrefix(path).split('/').filter(segment => segment.length > 0);
   }
 
   getMetricIds(): string[] {
