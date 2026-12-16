@@ -56,7 +56,23 @@ interface FileMetricsData {
             </svg>
             Download Results
           </button>
-          
+
+          <!-- Project Overview Button: the only way back to the top-level
+               summary screen once a module/folder has been selected, since
+               selecting the root tree node shows its aggregated metrics
+               instead of resetting the selection. -->
+          <button
+            (click)="showProjectOverview()"
+            class="w-full px-3 py-2 mb-3 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+            [ngClass]="!selectedPath
+              ? 'bg-blue-50 border-2 border-blue-600 text-blue-700'
+              : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+            </svg>
+            Project Overview
+          </button>
+
           <h3 class="text-sm font-bold text-gray-900 mb-1">Project Structure</h3>
           <p class="text-xs text-gray-600">Click on any module to see metrics</p>
         </div>
@@ -1694,6 +1710,12 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   onNewAnalysis(): void {
     this.newAnalysis.emit();
+  }
+
+  showProjectOverview(): void {
+    this.selectedPath = null;
+    this.selectedNodeType = null;
+    this.selectedFileData = {};
   }
 
   isMetricDetailsExpanded(metricId: string): boolean {

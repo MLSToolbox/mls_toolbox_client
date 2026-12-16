@@ -201,16 +201,22 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Reset entire assessment
+   * Reset entire assessment - confirmed via the modal below, not a native
+   * browser confirm() dialog.
    */
+  showResetConfirmModal = false;
+
   onResetAssessment(): void {
-    if (
-      confirm(
-        "Are you sure you want to start a new assessment? All current progress will be lost.",
-      )
-    ) {
-      this.assessmentService.resetAssessment();
-    }
+    this.showResetConfirmModal = true;
+  }
+
+  confirmResetAssessment(): void {
+    this.showResetConfirmModal = false;
+    this.assessmentService.resetAssessment();
+  }
+
+  cancelResetAssessment(): void {
+    this.showResetConfirmModal = false;
   }
 
   /**

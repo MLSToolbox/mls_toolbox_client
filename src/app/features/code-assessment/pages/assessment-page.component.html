@@ -165,3 +165,28 @@
   </div>
 </div>
 
+<!-- Reset Confirmation Modal (replaces a native confirm() dialog) -->
+<div *ngIf="showResetConfirmModal"
+     class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4"
+     (click)="cancelResetAssessment()">
+  <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-6" (click)="$event.stopPropagation()">
+    <h3 class="text-lg font-bold text-gray-900 mb-2">Start a new assessment?</h3>
+    <p class="text-sm text-gray-600 mb-6">
+      All current progress will be lost.
+    </p>
+    <div class="flex justify-end gap-3">
+      <button
+        (click)="cancelResetAssessment()"
+        class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+        Cancel
+      </button>
+      <button
+        (click)="confirmResetAssessment()"
+        class="px-4 py-2 text-sm font-medium text-white rounded-lg transition-all hover:shadow-lg"
+        style="background: linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 50, 120) 100%);">
+        Start new assessment
+      </button>
+    </div>
+  </div>
+</div>
+
