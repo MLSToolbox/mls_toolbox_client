@@ -6,8 +6,7 @@ import {
   SCPMResult,
   CCPPResult,
   MetricDocSection,
-  MetricDocumentation,
-  MetricReference
+  MetricDocumentation
 } from '@app/core/models';
 import { TreeStructure, ChildChild, AutoDetectedPipeline } from '@app/core/models/upload-zip.model';
 
@@ -130,7 +129,7 @@ interface FileMetricsData {
                 <div class="text-xs font-bold text-blue-700 mb-1">{{ formatMetricLabel(metric.analyzer_id) }}</div>
                 <div class="text-xs text-gray-500 mb-2 leading-snug">{{ metric.documentation.name }}</div>
                 <div class="text-2xl font-bold text-gray-900">
-                  {{ metric.score.toFixed(2) }}<span class="text-sm font-normal text-gray-500"> / {{ metric.documentation.ideal_range.max }}</span>
+                  {{ getOverviewScoreDisplay(metric).value }}<span class="text-sm font-normal text-gray-500"> / {{ getOverviewScoreDisplay(metric).max }}</span>
                 </div>
               </div>
             </div>
@@ -312,10 +311,10 @@ interface FileMetricsData {
                     </div>
 
                     <!-- Ideal Range -->
-                    <div *ngIf="getIdealRangeEntries(doc).length > 0">
+                    <div *ngIf="getIdealRangeEntries(doc, metricId).length > 0">
                       <div class="text-xs font-semibold text-blue-700 mb-2 uppercase tracking-wide">Ideal Range</div>
                       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <div *ngFor="let entry of getIdealRangeEntries(doc)"
+                        <div *ngFor="let entry of getIdealRangeEntries(doc, metricId)"
                              class="rounded-lg p-3 border"
                              [ngClass]="entry.toneClass">
                           <div class="text-xs font-medium mb-1"
@@ -326,38 +325,6 @@ interface FileMetricsData {
                       </div>
                     </div>
 
-                    <!-- Interpretation Guide -->
-                    <div *ngIf="doc.interpretation && doc.interpretation.length > 0">
-                      <div class="text-xs font-semibold text-blue-700 mb-2 uppercase tracking-wide">Interpretation Guide</div>
-                      <div class="space-y-2">
-                        <div *ngFor="let item of getMetricInterpretationItems(metricId)" 
-                             class="rounded-lg p-3 border flex gap-3"
-                             [ngClass]="getInterpretationToneClass(item.severity)">
-                          <div class="flex-shrink-0 font-mono text-sm font-bold"
-                               [ngClass]="item.rangeToneClass">{{ item.range }}</div>
-                          <div class="text-sm">
-                            <span *ngIf="item.label" class="font-semibold mr-1">{{ item.label }}:</span>
-                            <span>{{ item.description }}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- References -->
-                    <div *ngIf="doc.references && doc.references.length > 0">
-                      <div class="text-xs font-semibold text-blue-700 mb-2 uppercase tracking-wide">References</div>
-                      <div class="space-y-2">
-                        <a *ngFor="let ref of getMetricReferences(metricId)" 
-                           [href]="ref.url" 
-                           target="_blank"
-                           class="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 hover:underline">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                          </svg>
-                          {{ ref.label }}
-                        </a>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -442,10 +409,18 @@ interface FileMetricsData {
                         No package-level {{ formatMetricLabel(metricId) }} result for this folder
                       </div>
                       <p class="text-sm text-blue-900">
-                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} module(s) found underneath it.
+                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} {{ selectedFileData[metricId].data.unit_label }}(s) found underneath it.
                       </p>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div class="rounded-lg p-3 border bg-indigo-50 border-indigo-200 text-center">
+                        <div class="text-xs font-semibold text-indigo-600 capitalize">Analyzed</div>
+                        <div class="text-xl font-bold text-indigo-800">{{ selectedFileData[metricId].data.analyzed_count }}</div>
+                      </div>
+                      <div class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
+                        <div class="text-xs font-semibold text-gray-600 capitalize">Not Applicable</div>
+                        <div class="text-xl font-bold text-gray-800">{{ selectedFileData[metricId].data.not_applicable_count }}</div>
+                      </div>
                       <div *ngFor="let entry of getCohesionCountEntries(selectedFileData[metricId].data.cohesion_counts)"
                            class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
                         <div class="text-xs font-semibold text-gray-600 capitalize">{{ entry.label.replace('_', ' ').replace('file', 'module') }}</div>
@@ -456,7 +431,7 @@ interface FileMetricsData {
                       <table class="min-w-full text-xs">
                         <thead class="bg-gray-50">
                           <tr>
-                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Module</th>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-600 capitalize">{{ selectedFileData[metricId].data.unit_label }}</th>
                             <th class="px-3 py-2 text-left font-semibold text-gray-600">Cohesion Level</th>
                           </tr>
                         </thead>
@@ -492,9 +467,10 @@ interface FileMetricsData {
                       <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
                         <div class="text-xs font-semibold text-indigo-600 mb-1">CCPm SCORE</div>
                         <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined
-                             ? selectedFileData[metricId].data.ccp_level
-                             : 'N/A' }}
+                          <ng-container *ngIf="selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined; else ccpmScoreNA">
+                            {{ selectedFileData[metricId].data.ccp_level }}<span class="text-sm font-normal opacity-70"> /5</span>
+                          </ng-container>
+                          <ng-template #ccpmScoreNA>N/A</ng-template>
                         </div>
                       </div>
                     </div>
@@ -506,7 +482,7 @@ interface FileMetricsData {
                     <div *ngIf="selectedFileData[metricId].data.ccp_level !== null && selectedFileData[metricId].data.ccp_level !== undefined"
                          class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
                       <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
-                        CCPm = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.ccp_level }}
+                        CCPm = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.ccp_level }}<span class="font-normal opacity-70">/5</span>
                       </div>
                       <div class="grid grid-cols-3 gap-3">
                         <div class="rounded-lg p-3 border text-center"
@@ -543,7 +519,6 @@ interface FileMetricsData {
                       </div>
                       <div class="text-right">
                         <div class="text-lg font-bold text-gray-700">{{ selectedFileData[metricId].data.nloc || 0 }}</div>
-                        <div class="text-xs text-gray-500">{{ selectedFileData[metricId].data.above_nloc_threshold ? 'Above' : 'Below' }} threshold</div>
                       </div>
                     </div>
 
@@ -616,9 +591,10 @@ interface FileMetricsData {
                       <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
                         <div class="text-xs font-semibold text-indigo-600 mb-1">SCPm SCORE</div>
                         <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined
-                             ? selectedFileData[metricId].data.scpm.toFixed(3)
-                             : 'N/A' }}
+                          <ng-container *ngIf="selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined; else scpmScoreNA">
+                            {{ formatUnitScore(selectedFileData[metricId].data.scpm) }}<span class="text-sm font-normal opacity-70"> /1</span>
+                          </ng-container>
+                          <ng-template #scpmScoreNA>N/A</ng-template>
                         </div>
                       </div>
                     </div>
@@ -634,7 +610,7 @@ interface FileMetricsData {
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4"></path>
                         </svg>
-                        Compare with previous version
+                        Compare SCPm with LCCml
                       </button>
                     </div>
 
@@ -681,7 +657,7 @@ interface FileMetricsData {
                     <div *ngIf="selectedFileData[metricId].data.scpm !== null && selectedFileData[metricId].data.scpm !== undefined"
                          class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
                       <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide font-mono">
-                        SCPm = |Mv ∪ Mf ∪ Ml ∪ Mc ∪ Md| / (n·(n−1)/2) = {{ selectedFileData[metricId].data.n_shared_pairs || 0 }} / {{ selectedFileData[metricId].data.n_possible_pairs || 0 }} = {{ selectedFileData[metricId].data.scpm.toFixed(3) }}
+                        SCPm = |Mv ∪ Mf ∪ Ml ∪ Mc ∪ Md| / (n·(n−1)/2) = {{ selectedFileData[metricId].data.n_shared_pairs || 0 }} / {{ selectedFileData[metricId].data.n_possible_pairs || 0 }} = {{ selectedFileData[metricId].data.scpm.toFixed(2) }}<span class="font-normal opacity-70">/1</span>
                       </div>
                     </div>
 
@@ -888,9 +864,10 @@ interface FileMetricsData {
                       <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
                         <div class="text-xs font-semibold text-indigo-600 mb-1">CCPp SCORE</div>
                         <div class="text-2xl font-bold text-indigo-700">
-                          {{ selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined
-                             ? selectedFileData[metricId].data.metrics?.ccp_level
-                             : 'N/A' }}
+                          <ng-container *ngIf="selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined; else ccppScoreNA">
+                            {{ selectedFileData[metricId].data.metrics?.ccp_level }}<span class="text-sm font-normal opacity-70"> /5</span>
+                          </ng-container>
+                          <ng-template #ccppScoreNA>N/A</ng-template>
                         </div>
                       </div>
                     </div>
@@ -904,7 +881,7 @@ interface FileMetricsData {
                     <div *ngIf="selectedFileData[metricId].data.metrics?.ccp_level !== null && selectedFileData[metricId].data.metrics?.ccp_level !== undefined"
                          class="bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg p-4 border border-slate-200">
                       <div class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide font-mono">
-                        CCPp = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.metrics?.ccp_level }}
+                        CCPp = 5 − MP − MS − 2·MPC = {{ selectedFileData[metricId].data.metrics?.ccp_level }}<span class="font-normal opacity-70">/5</span>
                       </div>
                       <div class="grid grid-cols-3 gap-3">
                         <div class="rounded-lg p-3 border text-center"
@@ -938,7 +915,7 @@ interface FileMetricsData {
                       <div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Modules</div>
                       <div class="text-sm font-bold text-gray-700">
                         {{ selectedFileData[metricId].data.metrics?.total_modules || 0 }} total
-                        <span class="font-normal text-gray-500">· {{ selectedFileData[metricId].data.metrics?.ml_modules || 0 }} with ML content</span>
+                        <span class="font-normal text-gray-500">· {{ selectedFileData[metricId].data.metrics?.ml_modules || 0 }} with ML pipelines content</span>
                       </div>
                     </div>
 
@@ -998,7 +975,7 @@ interface FileMetricsData {
             <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
               <div class="text-xs text-gray-500 mb-1">SCPm Score</div>
               <div class="text-xl font-bold text-gray-800">
-                {{ legacyComparisonData.legacy.scpm !== null ? legacyComparisonData.legacy.scpm.toFixed(3) : 'N/A' }}
+                {{ legacyComparisonData.legacy.scpm !== null ? legacyComparisonData.legacy.scpm.toFixed(2) : 'N/A' }}
               </div>
               <div class="text-xs text-gray-500 capitalize mt-1">{{ legacyComparisonData.legacy.cohesion_level?.replace('_', ' ') }}</div>
             </div>
@@ -1035,7 +1012,7 @@ interface FileMetricsData {
             <div class="bg-indigo-50 rounded-lg p-3 border border-indigo-200">
               <div class="text-xs text-indigo-500 mb-1">SCPm Score</div>
               <div class="text-xl font-bold text-indigo-800">
-                {{ legacyComparisonData.scpm !== null ? legacyComparisonData.scpm.toFixed(3) : 'N/A' }}
+                {{ legacyComparisonData.scpm !== null ? legacyComparisonData.scpm.toFixed(2) : 'N/A' }}
               </div>
               <div class="text-xs text-indigo-500 capitalize mt-1">{{ legacyComparisonData.cohesion_level?.replace('_', ' ') }}</div>
             </div>
@@ -1072,7 +1049,7 @@ interface FileMetricsData {
               </div>
             </div>
             <div class="text-xs text-gray-400 leading-relaxed">
-              LCC+_ML: each of the 5 relation types (variables, files, ML library calls, config keys, data columns) is closed transitively on its own, then unioned.
+              SCPm: each of the 5 relation types (variables, files, ML library calls, config keys, data columns) is closed transitively on its own, then unioned.
             </div>
           </div>
         </div>
@@ -1479,16 +1456,25 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
    * bubbles up a summary of the file-level (ccpm/scpm) results found
    * anywhere beneath this node instead.
    */
+  // Cohesion levels that mean "no score computable" per metric (CCPm/SCPm
+  // use non_ml_file/not_applicable; CCPp uses non_ml_package) - counted as
+  // a dedicated "Not Applicable" card instead of mixed into the Very
+  // High..Very Low breakdown.
+  private static readonly NOT_APPLICABLE_LEVELS = new Set(['not_applicable', 'non_ml_file', 'non_ml_package']);
+
   aggregateDirectoryMetrics(node: any): FileMetricsData {
     const aggregated: FileMetricsData = {};
     const filePaths = this.collectFilePaths(node);
-    if (filePaths.length === 0) {
+    const packagePaths = this.collectPackagePaths(node);
+    if (filePaths.length === 0 && packagePaths.length === 0) {
       return aggregated;
     }
 
-    for (const metricId of ['ccpm', 'scpm']) {
+    for (const metricId of ['ccpm', 'scpm', 'ccpp']) {
+      const unitLabel = metricId === 'ccpp' ? 'package' : 'module';
+      const paths = metricId === 'ccpp' ? packagePaths : filePaths;
       const entries: Array<{ path: string; data: any }> = [];
-      for (const path of filePaths) {
+      for (const path of paths) {
         const fileMetrics = this.lookupFileMetrics(path);
         const entry = fileMetrics?.[metricId];
         if (entry) {
@@ -1499,9 +1485,11 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
       const metricMeta = this.allMetrics.find(m => m.analyzer_id === metricId);
       const cohesionCounts: Record<string, number> = {};
+      let notApplicableCount = 0;
       entries.forEach(({ data }) => {
         const level = data?.cohesion_level || 'unknown';
         cohesionCounts[level] = (cohesionCounts[level] || 0) + 1;
+        if (AssessmentResultsFinalComponent.NOT_APPLICABLE_LEVELS.has(level)) notApplicableCount++;
       });
       const hasVeryLow = (cohesionCounts['very_low'] || 0) > 0;
       const hasLow = (cohesionCounts['low'] || 0) > 0;
@@ -1513,7 +1501,10 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
         category: metricMeta?.documentation.category || 'cohesion',
         data: {
           aggregated: true,
+          unit_label: unitLabel,
           file_count: entries.length,
+          analyzed_count: entries.length - notApplicableCount,
+          not_applicable_count: notApplicableCount,
           cohesion_counts: cohesionCounts,
           files: entries.map(({ path, data }) => ({
             path,
@@ -1522,7 +1513,7 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
           })),
         },
         severity,
-        messages: [`${entries.length} module(s) under this folder have ${this.formatMetricLabel(metricId)} data.`],
+        messages: [`${entries.length} ${unitLabel}(s) under this folder have ${this.formatMetricLabel(metricId)} data.`],
         detailedMessages: [],
       };
     }
@@ -1545,6 +1536,21 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     return paths;
   }
 
+  private collectPackagePaths(node: any): string[] {
+    const paths: string[] = [];
+    const walk = (n: any): void => {
+      if (!n) return;
+      if (n.type === 'directory' && n.path) {
+        paths.push(n.path);
+      }
+      if (n.children) {
+        n.children.forEach((child: any) => walk(child));
+      }
+    };
+    walk(node);
+    return paths;
+  }
+
   private lookupFileMetrics(path: string): FileMetricsData | undefined {
     let metrics = this.fileMetricsMap.get(path);
     if (!metrics && !path.startsWith('/')) metrics = this.fileMetricsMap.get('/' + path);
@@ -1554,7 +1560,9 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
   getCohesionCountEntries(counts: Record<string, number> | undefined): Array<{ label: string; count: number }> {
     if (!counts) return [];
-    return Object.entries(counts).map(([label, count]) => ({ label, count }));
+    return Object.entries(counts)
+      .filter(([label]) => !AssessmentResultsFinalComponent.NOT_APPLICABLE_LEVELS.has(label))
+      .map(([label, count]) => ({ label, count }));
   }
 
   getFileName(path: string): string {
@@ -1588,6 +1596,27 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     if (metricId === 'scpm') return 'SCPm';
     if (metricId === 'ccpp') return 'CCPp';
     return metricId.toUpperCase();
+  }
+
+  // SCPm is a 0-1 ratio; CCPm/CCPp are whole levels (0-5). A ratio that lands
+  // exactly on 0 or 1 reads cleaner without trailing zeros ("1" vs "1.00").
+  formatUnitScore(value: number, decimals = 2): string {
+    const rounded = Number(value.toFixed(decimals));
+    return rounded === 0 || rounded === 1 ? String(rounded) : value.toFixed(decimals);
+  }
+
+  // Project Overview card: CCPm/CCPp show their average level out of 5 (an
+  // average across modules/packages, not a single whole-number CCP level, so
+  // it keeps decimals); SCPm shows its native 0-1 ratio (the card's score is
+  // on a 0-10 scale) - not the global API Score, which is intentionally not
+  // the same number.
+  getOverviewScoreDisplay(metric: AnalysisResult): { value: string; max: string } {
+    const idealMax = metric.documentation.ideal_range.max || 1;
+    if (metric.analyzer_id === 'scpm') {
+      const normalized = metric.score / idealMax;
+      return { value: this.formatUnitScore(normalized, 2), max: '1' };
+    }
+    return { value: metric.score.toFixed(2), max: String(idealMax) };
   }
 
   // Same color per relation type as its "Pairs via ..." breakdown card.
@@ -1741,32 +1770,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     return metric?.documentation?.ideal_range || null;
   }
 
-  getMetricInterpretation(metricId: string): MetricDocumentation['interpretation'] {
-    const metric = this.allMetrics.find(m => m.analyzer_id === metricId);
-    return metric?.documentation?.interpretation || [];
-  }
-
-  getMetricInterpretationItems(metricId: string): Array<{
-    range: string;
-    description: string;
-    severity: string;
-    label?: string;
-    rangeToneClass: string;
-  }> {
-    return this.getMetricInterpretation(metricId).map((item) => ({
-      range: item.range,
-      description: item.description,
-      severity: item.severity || 'info',
-      label: item.label,
-      rangeToneClass: this.getRangeToneClass(item.severity || 'info'),
-    }));
-  }
-
-  getMetricReferences(metricId: string): MetricReference[] {
-    const metric = this.allMetrics.find(m => m.analyzer_id === metricId);
-    return metric?.documentation?.references || [];
-  }
-
   getFormulaExpression(section: MetricDocSection): string {
     return section?.content?.expression || '';
   }
@@ -1809,14 +1812,19 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     return 'bg-blue-50 border-blue-200 text-blue-800';
   }
 
-  getIdealRangeEntries(doc: MetricDocumentation): Array<{
+  getIdealRangeEntries(doc: MetricDocumentation, metricId: string): Array<{
     label: string;
     value: string;
     toneClass: string;
     labelToneClass: string;
     valueToneClass: string;
   }> {
-    const idealRange = doc?.ideal_range || {};
+    // SCPm's ideal_range.max is stored as 10 (the internal 0-10 API-score
+    // scale used to normalize the Project Overview card), but SCPm is always
+    // displayed on its native 0-1 ratio scale, so show that scale here too.
+    const idealRange = metricId === 'scpm'
+      ? { ...(doc?.ideal_range || {}), min: 0, max: 1 }
+      : (doc?.ideal_range || {});
     const entries: Array<{
       label: string;
       value: string;
@@ -1843,27 +1851,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     };
 
     addEntry(
-      'Optimal',
-      idealRange.optimal,
-      'bg-green-50 border-green-200',
-      'text-green-600',
-      'text-green-700',
-    );
-    addEntry(
-      'Acceptable',
-      idealRange.acceptable,
-      'bg-yellow-50 border-yellow-200',
-      'text-yellow-600',
-      'text-yellow-700',
-    );
-    addEntry(
-      'Warning',
-      idealRange.warning,
-      'bg-red-50 border-red-200',
-      'text-red-600',
-      'text-red-700',
-    );
-    addEntry(
       'Min',
       idealRange.min,
       'bg-blue-50 border-blue-200',
@@ -1881,19 +1868,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     return entries;
   }
 
-  getInterpretationToneClass(severity: string): string {
-    if (severity === 'error') return 'bg-red-50 border-red-200 text-red-900';
-    if (severity === 'warning') return 'bg-yellow-50 border-yellow-200 text-yellow-900';
-    if (severity === 'success') return 'bg-green-50 border-green-200 text-green-900';
-    return 'bg-blue-50 border-blue-200 text-blue-900';
-  }
-
-  private getRangeToneClass(severity: string): string {
-    if (severity === 'error') return 'text-red-700';
-    if (severity === 'warning') return 'text-yellow-700';
-    if (severity === 'success') return 'text-green-700';
-    return 'text-blue-700';
-  }
 
 }
 
