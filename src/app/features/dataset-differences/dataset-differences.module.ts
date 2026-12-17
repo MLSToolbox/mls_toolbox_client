@@ -1,7 +1,6 @@
 import { NgModule } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { SharedModule } from "@shared/shared.module";
 import { DatasetDifferencesRoutingModule } from "./dataset-differences-routing.module";
 
 // No PrimeNG components: its theme is in a CSS layer that the global styles
@@ -45,7 +44,6 @@ import { DsdExpandableTextComponent } from "./components/dsd-expandable-text.com
   imports: [
     CommonModule,
     FormsModule,
-    SharedModule,
     DatasetDifferencesRoutingModule,
   ],
 })

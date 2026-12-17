@@ -43,24 +43,6 @@ interface OverviewBar {
         <div class="flex flex-wrap items-center gap-2">
           <h3 id="dsd-differences-title" class="text-lg font-bold m-0" style="color: rgb(0, 32, 96);">Differences</h3>
           <span id="dsd-differences-count" class="text-sm text-gray-500" aria-live="polite">{{ countLabel }}</span>
-          <button
-            type="button"
-            (click)="help.emit()"
-            title="What does each column, status and code mean?"
-            class="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            style="background-color: rgba(0, 32, 96, 0.1); color: rgb(0, 32, 96);">
-            <i class="pi pi-question-circle text-sm" aria-hidden="true"></i>
-            Dictionary
-          </button>
-          <button
-            type="button"
-            (click)="openTaxonomy.emit(null)"
-            title="The taxonomy of the differences, as a table"
-            class="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            style="background-color: rgba(0, 32, 96, 0.1); color: rgb(0, 32, 96);">
-            <i class="pi pi-sitemap text-sm" aria-hidden="true"></i>
-            Taxonomy
-          </button>
         </div>
 
         <div *ngIf="differences.length > 0" class="flex flex-col md:flex-row md:items-center gap-3">
@@ -252,10 +234,8 @@ export class DsdDifferencesComponent implements OnChanges {
   @Input() emptyReason: string | null = null;
   /** The taxonomy of the service, or null while it is not available (the list works without it). */
   @Input() taxonomy: DsdTaxonomy | null = null;
-  /** Opens the dictionary. */
-  @Output() help = new EventEmitter<void>();
-  /** Opens the taxonomy window, on a code or (null) at the top. */
-  @Output() openTaxonomy = new EventEmitter<string | null>();
+  /** Opens the taxonomy window on a code ("View in taxonomy" of a card). */
+  @Output() openTaxonomy = new EventEmitter<string>();
 
   readonly viewOptions: Array<{ label: string; value: DsdView; icon: string }> = [
     { label: "Cards", value: "cards", icon: "pi-th-large" },

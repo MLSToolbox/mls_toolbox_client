@@ -32,6 +32,9 @@ export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
     { number: 3, label: "Results" },
   ];
 
+  /** Why "Compare" is disabled: its tooltip and its description for screen readers. */
+  readonly compareHint = "Choose a .zip for each version to enable the comparison.";
+
   phase: Phase = "upload";
   /** Step where the last error happened (it stays current, without a check). */
   failedStep: 1 | 2 | null = null;
