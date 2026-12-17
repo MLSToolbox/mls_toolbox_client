@@ -179,7 +179,7 @@ export interface DsdColumn {
 export const DIFFERENCE_COLUMNS: DsdColumn[] = [
   { key: "code", title: "Code" },
   { key: "difference", title: "Difference" },
-  { key: "perspective", title: "Perspective" },
+  { key: "perspective", title: "Dimension" },
   { key: "column_or_file", title: "Column or file" },
   { key: "value_a", title: "Value A" },
   { key: "value_b", title: "Value B" },

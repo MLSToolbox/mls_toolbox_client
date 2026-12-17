@@ -37,11 +37,12 @@ export class HomeComponent {
     {
       title: "Dataset Version Differences",
       description:
-        "Compare two versions of a dataset and see the differences that count, classified with the taxonomy v0.1.",
+        "Compare two versions of a dataset and see the differences that count, classified with the dataset-change taxonomy.",
       features: [
         "Compare two versions uploaded as zip files",
-        "Table and metadata differences (taxonomy v0.1)",
+        "Table and metadata differences",
         "Differences table with a built-in dictionary",
+        "Taxonomy table and overview charts",
         "Download the differences as CSV",
       ],
       routerLink: "/dataset_differences",

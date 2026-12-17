@@ -47,7 +47,7 @@ import {
           </span>
           <span class="flex-shrink-0 px-2.5 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap"
                 [ngClass]="badgeClasses">
-            {{ difference.perspective || 'No perspective' }}
+            {{ difference.perspective || 'No dimension' }}
           </span>
         </button>
       </h3>

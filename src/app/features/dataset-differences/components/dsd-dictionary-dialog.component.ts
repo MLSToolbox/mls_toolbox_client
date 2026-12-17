@@ -225,7 +225,7 @@ export class DsdDictionaryDialogComponent implements OnChanges {
       this.view("Columns of the table", d.differences, columnOrder),
       this.view("Header fields", d.header),
       this.view("Comparison status values", d.comparison_status_values),
-      this.view("Perspectives", d.perspective_values),
+      this.view("Dimensions", d.perspective_values),
       this.view("What is not included", d.not_included),
     ].filter((s) => s.entries.length > 0 || !!s.about);
   }

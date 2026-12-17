@@ -80,13 +80,13 @@ interface OverviewBar {
             </button>
           </div>
 
-          <!-- Perspective (dimension) filter -->
+          <!-- Dimension filter (the perspective field of the result) -->
           <select
             [(ngModel)]="selectedPerspective"
-            (ngModelChange)="applyFilters()"
-            aria-label="Filter by perspective"
+            (ngModelChange)="onDimensionChange()"
+            aria-label="Filter by dimension"
             class="h-10 w-full md:w-52 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-            <option [ngValue]="null">All perspectives</option>
+            <option [ngValue]="null">All dimensions</option>
             <option *ngFor="let perspective of perspectiveOptions" [ngValue]="perspective">{{ perspective }}</option>
           </select>
 
@@ -312,12 +312,29 @@ export class DsdDifferencesComponent implements OnChanges {
   /** A bar of a dimension: the same filter as the select; a second click removes it. */
   toggleDimension(dimension: string): void {
     this.selectedPerspective = this.selectedPerspective === dimension ? null : dimension;
+    this.onDimensionChange();
+  }
+
+  /** A dimension and a code of another dimension would give 0 by construction: the code filter goes. */
+  onDimensionChange(): void {
+    if (this.selectedPerspective && this.selectedCode && this.dimensionOfCode(this.selectedCode) !== this.selectedPerspective) {
+      this.selectedCode = null;
+    }
     this.applyFilters();
   }
 
+  /** A bar of a code; a second click removes it. A dimension filter of another dimension goes. */
   toggleCode(code: string): void {
     this.selectedCode = this.selectedCode === code ? null : code;
+    if (this.selectedCode && this.selectedPerspective && this.dimensionOfCode(this.selectedCode) !== this.selectedPerspective) {
+      this.selectedPerspective = null;
+    }
     this.applyFilters();
+  }
+
+  /** The dimension of a code, as the result gives it (a code belongs to one dimension). */
+  private dimensionOfCode(code: string): string | null {
+    return this.differences.find((d) => d.code === code)?.perspective ?? null;
   }
 
   clearFilters(): void {
@@ -390,7 +407,7 @@ export class DsdDifferencesComponent implements OnChanges {
       const count = byDimension.get(name) ?? 0;
       return {
         key: name,
-        label: name || "No perspective",
+        label: name || "No dimension",
         count,
         percent: (count / maxDimension) * 100,
         barClass: dimensionTone(name, this.taxonomy).bar,
