@@ -1,9 +1,10 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from "@angular/core";
 import {
   DIFFERENCE_COLUMNS,
-  DsdDictionary,
   DsdDifference,
+  DsdTaxonomy,
   DsdView,
+  dimensionTone,
 } from "../models/dataset-differences.models";
 
 interface IndexedDifference {
@@ -12,12 +13,26 @@ interface IndexedDifference {
   difference: DsdDifference;
 }
 
+/** One bar of the overview charts. */
+interface OverviewBar {
+  /** Dimension name or code: the value of the filter the bar applies. */
+  key: string;
+  label: string;
+  count: number;
+  /** Width of the bar, in % of the longest one. */
+  percent: number;
+  /** Tailwind class of the bar (the colour of its dimension). */
+  barClass: string;
+}
+
 /**
- * The differences that count: one collapsible card per difference (default
- * view) or the 7-column table. The perspective filter and the text search
- * apply to both views; neither reorders the list (the order is the core's).
- * The controls are plain HTML with Tailwind (the PrimeNG theme is overridden
- * by the global styles).
+ * The differences that count: an overview with two bar charts (by dimension
+ * and by code; a click on a bar filters the list), then one collapsible card
+ * per difference (default view) or the 7-column table. The filters (dimension,
+ * code, text) apply to both views; none of them reorders the list (the order
+ * is the core's). Names, dimensions and colours come from the result and from
+ * GET /dsd/taxonomy. The controls are plain HTML with Tailwind (the PrimeNG
+ * theme is overridden by the global styles).
  */
 @Component({
   selector: "app-dsd-differences",
@@ -25,17 +40,26 @@ interface IndexedDifference {
     <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5" aria-labelledby="dsd-differences-title">
       <!-- Title and tools -->
       <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-4">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <h3 id="dsd-differences-title" class="text-lg font-bold m-0" style="color: rgb(0, 32, 96);">Differences</h3>
           <span id="dsd-differences-count" class="text-sm text-gray-500" aria-live="polite">{{ countLabel }}</span>
           <button
             type="button"
             (click)="help.emit()"
-            title="What does each column and code mean?"
-            aria-label="What does each column and code mean?"
-            class="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            title="What does each column, status and code mean?"
+            class="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             style="background-color: rgba(0, 32, 96, 0.1); color: rgb(0, 32, 96);">
-            <i class="pi pi-question" aria-hidden="true"></i>
+            <i class="pi pi-question-circle text-sm" aria-hidden="true"></i>
+            Dictionary
+          </button>
+          <button
+            type="button"
+            (click)="openTaxonomy.emit(null)"
+            title="The taxonomy of the differences, as a table"
+            class="h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            style="background-color: rgba(0, 32, 96, 0.1); color: rgb(0, 32, 96);">
+            <i class="pi pi-sitemap text-sm" aria-hidden="true"></i>
+            Taxonomy
           </button>
         </div>
 
@@ -56,7 +80,7 @@ interface IndexedDifference {
             </button>
           </div>
 
-          <!-- Perspective filter -->
+          <!-- Perspective (dimension) filter -->
           <select
             [(ngModel)]="selectedPerspective"
             (ngModelChange)="applyFilters()"
@@ -80,7 +104,7 @@ interface IndexedDifference {
         </div>
       </div>
 
-      <!-- No differences at all -->
+      <!-- No differences at all: no overview (no empty charts) -->
       <div *ngIf="differences.length === 0" class="text-center py-12">
         <div class="w-16 h-16 mx-auto rounded-full bg-green-50 flex items-center justify-center mb-3">
           <i class="pi pi-check-circle text-3xl text-green-500" aria-hidden="true"></i>
@@ -90,6 +114,100 @@ interface IndexedDifference {
       </div>
 
       <ng-container *ngIf="differences.length > 0">
+        <!-- Overview: two bar charts; a click on a bar filters the list -->
+        <section class="mb-4 rounded-lg border border-gray-200" aria-labelledby="dsd-overview-title">
+          <h4 id="dsd-overview-title" class="m-0">
+            <button
+              type="button"
+              class="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2.5 text-left rounded-lg hover:bg-gray-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+              [attr.aria-expanded]="showOverview"
+              aria-controls="dsd-overview"
+              (click)="showOverview = !showOverview">
+              <svg class="w-4 h-4 text-gray-600 transition-transform flex-shrink-0" [class.rotate-90]="showOverview"
+                   fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+              </svg>
+              <span class="text-sm font-bold" style="color: rgb(0, 32, 96);">Overview</span>
+              <span *ngIf="showOverview" class="text-xs font-normal text-gray-500">Click a bar to show only those differences.</span>
+            </button>
+          </h4>
+          <div *ngIf="showOverview" id="dsd-overview" class="px-4 pb-4 pt-1 grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
+            <div>
+              <h5 id="dsd-chart-dimension" class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Differences by dimension</h5>
+              <ul class="list-none m-0 p-0 space-y-1" aria-labelledby="dsd-chart-dimension">
+                <li *ngFor="let bar of dimensionBars">
+                  <button
+                    type="button"
+                    (click)="toggleDimension(bar.key)"
+                    [disabled]="bar.count === 0"
+                    [attr.aria-pressed]="selectedPerspective === bar.key"
+                    [attr.aria-label]="barLabel(bar, selectedPerspective === bar.key)"
+                    [title]="bar.label + ': ' + differencesWord(bar.count)"
+                    class="w-full grid grid-cols-[9.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-md px-2 py-1 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-default"
+                    [ngClass]="selectedPerspective === bar.key ? 'bg-blue-50 ring-1 ring-blue-300' : (bar.count > 0 ? 'hover:bg-gray-50' : '')">
+                    <span class="text-sm text-gray-700 truncate">{{ bar.label }}</span>
+                    <span class="h-2.5 flex items-center" aria-hidden="true">
+                      <span class="block h-2.5 rounded-r" [ngClass]="bar.barClass" [style.width.%]="bar.percent"></span>
+                    </span>
+                    <span class="text-sm font-semibold text-gray-900 tabular-nums text-right" aria-hidden="true">{{ bar.count }}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h5 id="dsd-chart-code" class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Differences by code</h5>
+              <ul class="list-none m-0 p-0 space-y-1" aria-labelledby="dsd-chart-code">
+                <li *ngFor="let bar of codeBars">
+                  <button
+                    type="button"
+                    (click)="toggleCode(bar.key)"
+                    [attr.aria-pressed]="selectedCode === bar.key"
+                    [attr.aria-label]="barLabel(bar, selectedCode === bar.key)"
+                    [title]="bar.label + ': ' + differencesWord(bar.count)"
+                    class="w-full grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-md px-2 py-1 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    [ngClass]="selectedCode === bar.key ? 'bg-blue-50 ring-1 ring-blue-300' : 'hover:bg-gray-50'">
+                    <span class="text-sm text-gray-700 truncate"><span class="font-mono font-semibold" style="color: rgb(0, 32, 96);">{{ bar.key }}</span> &middot; {{ bar.label.slice(bar.key.length + 3) }}</span>
+                    <span class="h-2.5 flex items-center" aria-hidden="true">
+                      <span class="block h-2.5 rounded-r" [ngClass]="bar.barClass" [style.width.%]="bar.percent"></span>
+                    </span>
+                    <span class="text-sm font-semibold text-gray-900 tabular-nums text-right" aria-hidden="true">{{ bar.count }}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Active filters: what is applied and how to remove it -->
+        <div *ngIf="hasFilters" class="flex flex-wrap items-center gap-2 mb-3" aria-label="Active filters" role="group">
+          <span class="text-xs font-semibold uppercase tracking-wide text-gray-500">Filters:</span>
+          <span *ngIf="selectedPerspective" class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pl-3 pr-1 py-0.5 text-sm text-blue-900">
+            Dimension: {{ selectedPerspective }}
+            <button type="button" (click)="toggleDimension(selectedPerspective)" [attr.aria-label]="'Remove the filter by dimension ' + selectedPerspective"
+                    class="w-6 h-6 rounded-full flex items-center justify-center text-blue-700 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <i class="pi pi-times text-xs" aria-hidden="true"></i>
+            </button>
+          </span>
+          <span *ngIf="selectedCode" class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pl-3 pr-1 py-0.5 text-sm text-blue-900">
+            Code: {{ codeLabel(selectedCode) }}
+            <button type="button" (click)="toggleCode(selectedCode)" [attr.aria-label]="'Remove the filter by code ' + selectedCode"
+                    class="w-6 h-6 rounded-full flex items-center justify-center text-blue-700 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <i class="pi pi-times text-xs" aria-hidden="true"></i>
+            </button>
+          </span>
+          <span *ngIf="searchText.trim()" class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pl-3 pr-1 py-0.5 text-sm text-blue-900">
+            Text: "{{ searchText.trim() }}"
+            <button type="button" (click)="searchText = ''; applyFilters()" aria-label="Remove the text search"
+                    class="w-6 h-6 rounded-full flex items-center justify-center text-blue-700 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <i class="pi pi-times text-xs" aria-hidden="true"></i>
+            </button>
+          </span>
+          <button type="button" (click)="clearFilters()"
+                  class="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            Clear filters
+          </button>
+        </div>
+
         <p *ngIf="filtered.length === 0" class="text-center text-gray-600 py-10">No differences match the filters.</p>
 
         <!-- Cards -->
@@ -111,8 +229,8 @@ interface IndexedDifference {
               [index]="item.index"
               [expanded]="expanded.has(item.index)"
               (expandedChange)="setExpanded(item.index, $event)"
-              [taxonomyPath]="pathOf(item.difference.code)"
-              [definition]="definitionOf(item.difference.code)">
+              [taxonomy]="taxonomy"
+              (viewInTaxonomy)="openTaxonomy.emit($event)">
             </app-dsd-difference-card>
           </div>
         </ng-container>
@@ -132,9 +250,12 @@ export class DsdDifferencesComponent implements OnChanges {
   @Input() differences: DsdDifference[] = [];
   /** Why there are no differences (status not "ok"), shown in the empty message. */
   @Input() emptyReason: string | null = null;
-  /** The dictionary, or null while it is not available (the cards work without it). */
-  @Input() dictionary: DsdDictionary | null = null;
+  /** The taxonomy of the service, or null while it is not available (the list works without it). */
+  @Input() taxonomy: DsdTaxonomy | null = null;
+  /** Opens the dictionary. */
   @Output() help = new EventEmitter<void>();
+  /** Opens the taxonomy window, on a code or (null) at the top. */
+  @Output() openTaxonomy = new EventEmitter<string | null>();
 
   readonly viewOptions: Array<{ label: string; value: DsdView; icon: string }> = [
     { label: "Cards", value: "cards", icon: "pi-th-large" },
@@ -142,20 +263,28 @@ export class DsdDifferencesComponent implements OnChanges {
   ];
 
   view: DsdView = "cards";
+  showOverview = true;
   perspectiveOptions: string[] = [];
   selectedPerspective: string | null = null;
+  selectedCode: string | null = null;
   searchText = "";
   filtered: IndexedDifference[] = [];
   filteredRows: DsdDifference[] = [];
   expanded = new Set<number>();
+  dimensionBars: OverviewBar[] = [];
+  codeBars: OverviewBar[] = [];
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes["differences"]) {
       this.perspectiveOptions = Array.from(new Set(this.differences.map((d) => d.perspective).filter((p) => !!p)));
       this.selectedPerspective = null;
+      this.selectedCode = null;
       this.searchText = "";
       this.expanded = new Set<number>();    // every card starts closed
       this.applyFilters();
+    }
+    if (changes["differences"] || changes["taxonomy"]) {
+      this.buildOverview();
     }
   }
 
@@ -165,14 +294,55 @@ export class DsdDifferencesComponent implements OnChanges {
     return this.filtered.length < total ? `${this.filtered.length} of ${total}` : `(${total})`;
   }
 
+  get hasFilters(): boolean {
+    return !!this.selectedPerspective || !!this.selectedCode || !!this.searchText.trim();
+  }
+
   applyFilters(): void {
     const text = this.searchText.trim().toLowerCase();
     const keys = DIFFERENCE_COLUMNS.map((c) => c.key);
     this.filtered = this.differences
       .map((difference, index) => ({ index, difference }))
       .filter(({ difference }) => !this.selectedPerspective || difference.perspective === this.selectedPerspective)
+      .filter(({ difference }) => !this.selectedCode || difference.code === this.selectedCode)
       .filter(({ difference }) => !text || keys.some((k) => (difference[k] || "").toLowerCase().includes(text)));
     this.filteredRows = this.filtered.map((item) => item.difference);
+  }
+
+  /** A bar of a dimension: the same filter as the select; a second click removes it. */
+  toggleDimension(dimension: string): void {
+    this.selectedPerspective = this.selectedPerspective === dimension ? null : dimension;
+    this.applyFilters();
+  }
+
+  toggleCode(code: string): void {
+    this.selectedCode = this.selectedCode === code ? null : code;
+    this.applyFilters();
+  }
+
+  clearFilters(): void {
+    this.selectedPerspective = null;
+    this.selectedCode = null;
+    this.searchText = "";
+    this.applyFilters();
+  }
+
+  /** "<code> · <name>", with the name the result gives. */
+  codeLabel(code: string): string {
+    const name = this.differences.find((d) => d.code === code)?.difference;
+    return name ? `${code} · ${name}` : code;
+  }
+
+  differencesWord(count: number): string {
+    return `${count} ${count === 1 ? "difference" : "differences"}`;
+  }
+
+  barLabel(bar: OverviewBar, active: boolean): string {
+    if (bar.count === 0) {
+      return `${bar.label}: no differences.`;
+    }
+    const action = active ? "Filter applied; press to remove it." : "Press to show only these differences.";
+    return `${bar.label}: ${this.differencesWord(bar.count)}. ${action}`;
   }
 
   setExpanded(index: number, open: boolean): void {
@@ -194,15 +364,46 @@ export class DsdDifferencesComponent implements OnChanges {
     this.expanded = new Set<number>();
   }
 
-  pathOf(code: string): string | null {
-    return this.dictionary?.taxonomy_v01?.[code]?.path ?? null;
-  }
-
-  definitionOf(code: string): string | null {
-    return this.dictionary?.codes?.[code] ?? null;
-  }
-
   trackByIndex(_: number, item: IndexedDifference): number {
     return item.index;
+  }
+
+  /**
+   * The bars of the overview, from the whole result (not the filtered list): every dimension of the taxonomy, with
+   * 0 too (only the ones in the result while the taxonomy is not available), and the codes that appear, from most to
+   * fewest (ties in the order of the core, that is of the taxonomy).
+   */
+  private buildOverview(): void {
+    const byDimension = new Map<string, number>();
+    const byCode = new Map<string, { name: string; dimension: string; count: number }>();
+    for (const d of this.differences) {
+      byDimension.set(d.perspective, (byDimension.get(d.perspective) ?? 0) + 1);
+      const entry = byCode.get(d.code) ?? { name: d.difference, dimension: d.perspective, count: 0 };
+      entry.count++;
+      byCode.set(d.code, entry);
+    }
+    const dimensions = this.taxonomy
+      ? [...this.taxonomy.dimensions.map((d) => d.name), ...[...byDimension.keys()].filter((name) => !this.taxonomy!.dimensions.some((d) => d.name === name))]
+      : [...byDimension.keys()];
+    const maxDimension = Math.max(1, ...byDimension.values());
+    this.dimensionBars = dimensions.map((name) => {
+      const count = byDimension.get(name) ?? 0;
+      return {
+        key: name,
+        label: name || "No perspective",
+        count,
+        percent: (count / maxDimension) * 100,
+        barClass: dimensionTone(name, this.taxonomy).bar,
+      };
+    });
+    const codes = [...byCode.entries()].sort((a, b) => b[1].count - a[1].count);   // stable: ties keep the core order
+    const maxCode = Math.max(1, ...codes.map(([, e]) => e.count));
+    this.codeBars = codes.map(([code, e]) => ({
+      key: code,
+      label: `${code} · ${e.name}`,
+      count: e.count,
+      percent: (e.count / maxCode) * 100,
+      barClass: dimensionTone(e.dimension, this.taxonomy).bar,
+    }));
   }
 }

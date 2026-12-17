@@ -1,12 +1,20 @@
 import { Component, EventEmitter, Input, Output } from "@angular/core";
-import { DsdDifference, detailSummary, perspectiveClasses } from "../models/dataset-differences.models";
+import {
+  DsdDifference,
+  DsdTaxonomy,
+  DsdTaxonomyNode,
+  detailSummary,
+  dimensionTone,
+} from "../models/dataset-differences.models";
 
 /**
  * One difference as a collapsible card, like the metric cards of Code
  * Assessment: chevron, code · name, the file and a one-line summary of the
  * detail (hidden on narrow screens) and the perspective badge in the header;
- * column or file, values, detail and "Learn more" (taxonomy path and the
- * definition of the code) in the body.
+ * column or file, values, detail and "Learn more" (path in the taxonomy, its
+ * official definition, how this tool shows the code and a link to the
+ * taxonomy window) in the body. Everything of the taxonomy comes from
+ * GET /dsd/taxonomy.
  */
 @Component({
   selector: "app-dsd-difference-card",
@@ -100,19 +108,30 @@ import { DsdDifference, detailSummary, perspectiveClasses } from "../models/data
                class="mt-3 bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg border-2 border-blue-200 overflow-hidden">
             <div class="px-4 py-2 bg-blue-600 text-white">
               <!-- text-white on the heading itself: the global styles give every h1-h6 a dark colour -->
-              <h4 class="font-bold text-sm text-white m-0">{{ difference.code }} in the taxonomy v0.1</h4>
+              <h4 class="font-bold text-sm text-white m-0">{{ difference.code }} in the taxonomy<ng-container *ngIf="taxonomyVersion"> {{ taxonomyVersion }}</ng-container></h4>
             </div>
             <div class="p-4 space-y-3">
-              <div *ngIf="taxonomyPath" class="bg-white rounded-lg p-3 border border-gray-200">
+              <div *ngIf="node?.path" class="bg-white rounded-lg p-3 border border-gray-200">
                 <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">Path in the taxonomy</div>
-                <p class="text-sm text-gray-800 m-0">{{ taxonomyPath }}</p>
+                <p class="text-sm text-gray-800 m-0">{{ node?.path }}</p>
               </div>
               <div class="bg-white rounded-lg p-3 border border-gray-200">
                 <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">Definition</div>
-                <p class="text-sm m-0" [class.text-gray-800]="definition" [class.text-gray-500]="!definition">
-                  {{ definition || 'Definition not available right now.' }}
+                <p class="text-sm m-0" [class.text-gray-800]="node?.definition" [class.text-gray-500]="!node?.definition">
+                  {{ node?.definition || (taxonomy ? 'This code has no definition of its own in the taxonomy.' : 'Definition not available right now.') }}
+                </p>
+                <!-- not official text of the taxonomy: smaller and gray -->
+                <p *ngIf="node?.note" class="mt-2 mb-0 text-xs text-gray-500">
+                  <span class="font-semibold">In this tool:</span> {{ node?.note }}
                 </p>
               </div>
+              <button
+                type="button"
+                (click)="viewInTaxonomy.emit(difference.code)"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <i class="pi pi-sitemap text-xs" aria-hidden="true"></i>
+                View in taxonomy
+              </button>
             </div>
           </div>
         </div>
@@ -127,10 +146,10 @@ export class DsdDifferenceCardComponent {
   @Input() index = 0;
   @Input() expanded = false;
   @Output() expandedChange = new EventEmitter<boolean>();
-  /** "Schema › Column Set › Column › Renamed column"; null if the dictionary is not available. */
-  @Input() taxonomyPath: string | null = null;
-  /** Short definition of the code; null if the dictionary is not available. */
-  @Input() definition: string | null = null;
+  /** The taxonomy of the service; null while it is not available (the card works without it). */
+  @Input() taxonomy: DsdTaxonomy | null = null;
+  /** Opens the taxonomy window on this code. */
+  @Output() viewInTaxonomy = new EventEmitter<string>();
 
   learnMore = false;
 
@@ -147,8 +166,17 @@ export class DsdDifferenceCardComponent {
     return detailSummary(this.difference.detail);
   }
 
+  /** The node of the code in the taxonomy: path, official definition and note. */
+  get node(): DsdTaxonomyNode | null {
+    return this.taxonomy?.nodes.find((n) => n.code === this.difference.code) ?? null;
+  }
+
+  get taxonomyVersion(): string | null {
+    return this.taxonomy?.version ?? null;
+  }
+
   get badgeClasses(): string {
-    return perspectiveClasses(this.difference.perspective);
+    return dimensionTone(this.difference.perspective, this.taxonomy).badge;
   }
 
   get headerId(): string {

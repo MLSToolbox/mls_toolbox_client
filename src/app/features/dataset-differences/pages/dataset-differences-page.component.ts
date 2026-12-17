@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild } from "@angular/core";
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from "@angular/core";
 import { saveAs } from "file-saver";
 import { Observable, Subject } from "rxjs";
 import { switchMap, takeUntil, tap } from "rxjs/operators";
@@ -9,6 +9,7 @@ import {
   DsdSelectedVersion,
   DsdStep,
   DsdStepState,
+  DsdTaxonomy,
   DsdUploadResponse,
 } from "../models/dataset-differences.models";
 
@@ -20,7 +21,7 @@ type Phase = "upload" | "uploading" | "comparing" | "result";
   templateUrl: "./dataset-differences-page.component.html",
   standalone: false,
 })
-export class DatasetDifferencesPageComponent implements OnDestroy {
+export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   /** Cancels a running upload/compare when the user starts again. */
   private cancel$ = new Subject<void>();
@@ -49,10 +50,25 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
   dictionaryError: string | null = null;
   showDictionary = false;
 
+  /** The taxonomy of the service (names, definitions, version): asked for when the page opens. */
+  taxonomy: DsdTaxonomy | null = null;
+  taxonomyLoading = false;
+  taxonomyError: string | null = null;
+  showTaxonomy = false;
+  /** Code highlighted in the taxonomy window ("View in taxonomy" of a card); null from the buttons. */
+  taxonomyHighlight: string | null = null;
+  /** Differences of the current result per code, for the "In this result" column; null without a result. */
+  resultCounts: Record<string, number> | null = null;
+
   /** The error shown next to the Compare button (upload view). */
   @ViewChild("compareError") compareError?: ElementRef<HTMLElement>;
 
   constructor(private dsdService: DatasetDifferencesService) {}
+
+  ngOnInit(): void {
+    // the version of the taxonomy in the texts, the colours of the dimensions and the Taxonomy window
+    this.loadTaxonomy();
+  }
 
   ngOnDestroy(): void {
     this.cancel$.next();
@@ -88,6 +104,11 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
 
   get busyMessage(): string {
     return this.phase === "uploading" ? "Uploading the zip files..." : "Comparing the two versions...";
+  }
+
+  /** "taxonomy <version>" with the version given by the service; "taxonomy" while it is not available. */
+  get taxonomyName(): string {
+    return this.taxonomy ? `taxonomy ${this.taxonomy.version}` : "taxonomy";
   }
 
   /** Meaning of the comparison status, from the dictionary (null if "ok", unknown or not available). */
@@ -142,9 +163,11 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     comparison$.pipe(takeUntil(this.cancel$), takeUntil(this.destroy$)).subscribe({
       next: (comparison) => {
         this.comparison = comparison;
+        this.resultCounts = this.countByCode(comparison);
         this.phase = "result";
-        // For "Learn more" and the status; the page works the same without it.
+        // For the status (dictionary) and "Learn more" and the charts (taxonomy); the page works without them.
         this.loadDictionary();
+        this.loadTaxonomy();
       },
       error: async (err) => {
         this.failedStep = this.phase === "comparing" ? 2 : 1;
@@ -202,6 +225,7 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     this.versionB = { file: null, name: "" };
     this.uploadResponse = null;
     this.comparison = null;
+    this.resultCounts = null;
     this.error = null;
     this.isDownloading = false;
   }
@@ -209,6 +233,13 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
   onOpenDictionary(): void {
     this.showDictionary = true;
     this.loadDictionary();
+  }
+
+  /** Opens the taxonomy window, with a code highlighted ("View in taxonomy") or at the top. */
+  onOpenTaxonomy(code: string | null = null): void {
+    this.taxonomyHighlight = code;
+    this.showTaxonomy = true;
+    this.loadTaxonomy();
   }
 
   onClearError(): void {
@@ -230,6 +261,38 @@ export class DatasetDifferencesPageComponent implements OnDestroy {
     const h = this.comparison?.header;
     const value = side === "a" ? h?.n_files_a : h?.n_files_b;
     return value === null || value === undefined ? "-" : String(value);
+  }
+
+  private countByCode(comparison: DsdComparison): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const d of comparison.differences) {
+      counts[d.code] = (counts[d.code] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /**
+   * Asks for the taxonomy once (the service keeps it); never blocks the page.
+   * If it fails, the page works without it (gray badges, no version in the
+   * texts) and it is asked again the next time the taxonomy is opened.
+   */
+  private loadTaxonomy(): void {
+    if (this.taxonomy || this.taxonomyLoading) return;
+    this.taxonomyLoading = true;
+    this.taxonomyError = null;
+    this.dsdService
+      .getTaxonomy()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (taxonomy) => {
+          this.taxonomy = taxonomy;
+          this.taxonomyLoading = false;
+        },
+        error: async (err) => {
+          this.taxonomyError = await this.dsdService.toErrorMessage(err);
+          this.taxonomyLoading = false;
+        },
+      });
   }
 
   /**

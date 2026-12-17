@@ -7,6 +7,7 @@ import {
   DsdApiResponse,
   DsdComparison,
   DsdDictionary,
+  DsdTaxonomy,
   DsdUploadResponse,
 } from "../models/dataset-differences.models";
 
@@ -26,6 +27,8 @@ export class DatasetDifferencesService {
 
   /** The dictionary does not change while the page is open: ask for it once. */
   private dictionary$: Observable<DsdDictionary> | null = null;
+  /** The taxonomy does not change while the page is open either. */
+  private taxonomy$: Observable<DsdTaxonomy> | null = null;
 
   constructor(private http: HttpClient) {}
 
@@ -51,6 +54,24 @@ export class DatasetDifferencesService {
         );
     }
     return this.dictionary$;
+  }
+
+  /** The taxonomy as the core gives it: version, about, dimensions and tree (cached). */
+  getTaxonomy(): Observable<DsdTaxonomy> {
+    if (!this.taxonomy$) {
+      this.taxonomy$ = this.http
+        .get<DsdApiResponse<DsdTaxonomy>>(`${this.baseURL}/taxonomy`)
+        .pipe(
+          map((response) => this.unwrap(response)),
+          catchError((error) => {
+            // Forget the failed request so that the next call tries again.
+            this.taxonomy$ = null;
+            return throwError(() => error);
+          }),
+          shareReplay(1),
+        );
+    }
+    return this.taxonomy$;
   }
 
   /** Sends the two zips; the names are optional (default: the zip names). */

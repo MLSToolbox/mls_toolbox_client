@@ -44,7 +44,7 @@ export interface DsdHeader {
   fork_version?: string;
 }
 
-/** One difference: exactly the 7 columns of the taxonomy v0.1, in order. */
+/** One difference: exactly the 7 columns of the result, in order (names and dimensions of the taxonomy of the core). */
 export interface DsdDifference {
   code: string;
   difference: string;
@@ -63,12 +63,12 @@ export interface DsdComparison {
 /** A section of the dictionary: `{key: meaning}`, with an optional `_about`. */
 export type DsdDictionarySection = Record<string, string>;
 
-/** One code of the taxonomy v0.1, as the core computes it from its tree (names are never copied here). */
-export interface DsdTaxonomyNode {
+/** One code of the taxonomy, as the core computes it from its tree (names are never copied here). */
+export interface DsdTaxonomyTreeEntry {
   name: string;
   parent: string | null;
   dimension: string;
-  /** "Dimension › parent › ... › name", e.g. "Schema › Column Set › Column › Renamed column". */
+  /** "Dimension › parent › ... › name", computed by the core from its tree. */
   path: string;
 }
 
@@ -80,11 +80,75 @@ export interface DsdDictionary {
   differences?: DsdDictionarySection;
   perspective_values?: DsdDictionarySection;
   not_included?: DsdDictionarySection;
-  /** Short definition of every code of the taxonomy v0.1. */
+  /** Definition of every code of the taxonomy. */
   codes?: DsdDictionarySection;
   /** Name, parent, dimension and path of every code, in the order of the tree. */
-  taxonomy_v01?: Record<string, DsdTaxonomyNode>;
+  taxonomy_tree?: Record<string, DsdTaxonomyTreeEntry>;
 }
+
+/** How the tool finds the differences of a leaf code (`detected_by` of GET /dsd/taxonomy). */
+export type DsdDetectedBy = "tables" | "metadata" | "both" | "not_shown";
+
+/** A dimension of the taxonomy (GET /dsd/taxonomy). */
+export interface DsdTaxonomyDimension {
+  name: string;
+  definition: string;
+}
+
+/** A node of the taxonomy tree (GET /dsd/taxonomy), in the order of the tree. */
+export interface DsdTaxonomyNode {
+  code: string;
+  name: string;
+  /** The form of the name in the text of the document, when it is not the one of the diagram. */
+  text_name: string | null;
+  /** Code of the parent node; null for the first level (its parent is the dimension). */
+  parent: string | null;
+  dimension: string;
+  /** 1 for the first level under the dimension, 2 below it, and so on. */
+  level: number;
+  is_leaf: boolean;
+  path: string;
+  /** Official definition; null when the node is only in the diagram. */
+  definition: string | null;
+  examples: string | null;
+  /** How this tool shows the code (not official text of the taxonomy). */
+  note: string | null;
+  /** Only in the leaves. */
+  detected_by: DsdDetectedBy | null;
+}
+
+/** Content of `GET /dsd/taxonomy`: the taxonomy as the core gives it. */
+export interface DsdTaxonomy {
+  version: string;
+  document: string;
+  about: string;
+  dimensions: DsdTaxonomyDimension[];
+  nodes: DsdTaxonomyNode[];
+}
+
+/** Labels of `detected_by` (interface texts) and the colours of its badge. */
+export const DETECTED_BY_LABELS: Record<DsdDetectedBy, { label: string; classes: string; title: string }> = {
+  tables: {
+    label: "Tables",
+    classes: "bg-sky-50 text-sky-800 border-sky-200",
+    title: "Found by comparing the data files of the two versions.",
+  },
+  metadata: {
+    label: "Metadata",
+    classes: "bg-amber-50 text-amber-800 border-amber-200",
+    title: "Found by the rules on the metadata (README, dataset card, list of files...).",
+  },
+  both: {
+    label: "Both",
+    classes: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    title: "Found both in the data files and in the metadata.",
+  },
+  not_shown: {
+    label: "Not shown",
+    classes: "bg-gray-50 text-gray-600 border-gray-200",
+    title: "The tool does not show this code in this view.",
+  },
+};
 
 /** The three steps of the page. */
 export interface DsdStep {
@@ -111,7 +175,7 @@ export interface DsdColumn {
   title: string;
 }
 
-/** The 7 columns of the table, in the order the taxonomy v0.1 gives them. */
+/** The 7 columns of the table, in the order of the result of the core. */
 export const DIFFERENCE_COLUMNS: DsdColumn[] = [
   { key: "code", title: "Code" },
   { key: "difference", title: "Difference" },
@@ -158,16 +222,35 @@ export function statusPill(status: string | null | undefined): DsdStatusPill {
   }
 }
 
-/** Soft colour of each perspective (Tailwind classes), coherent with the rest of the page. */
-export const PERSPECTIVE_CLASSES: Record<string, string> = {
-  "Related Information": "bg-violet-50 text-violet-700 border-violet-200",
-  "Schema": "bg-blue-50 text-blue-700 border-blue-200",
-  "Instances": "bg-teal-50 text-teal-700 border-teal-200",
-  "Storage": "bg-orange-50 text-orange-700 border-orange-200",
+/** Colours of a dimension: the badge, the bar of the charts and the header row of the taxonomy table. */
+export interface DsdDimensionTone {
+  badge: string;
+  bar: string;
+  header: string;
+}
+
+/**
+ * One tone per dimension, by its POSITION in GET /dsd/taxonomy (the names come from the service, never from here).
+ * The bars are violet-400, blue-700, teal-500 and orange-600: the hues of the badges, with lightness steps that keep
+ * neighbouring bars apart for colour-blind readers too; every bar also carries its name and its number.
+ */
+export const DIMENSION_TONES: DsdDimensionTone[] = [
+  { badge: "bg-violet-50 text-violet-700 border-violet-200", bar: "bg-violet-400", header: "bg-violet-50 border-violet-200" },
+  { badge: "bg-blue-50 text-blue-700 border-blue-200", bar: "bg-blue-700", header: "bg-blue-50 border-blue-200" },
+  { badge: "bg-teal-50 text-teal-700 border-teal-200", bar: "bg-teal-500", header: "bg-teal-50 border-teal-200" },
+  { badge: "bg-orange-50 text-orange-700 border-orange-200", bar: "bg-orange-600", header: "bg-orange-50 border-orange-200" },
+];
+
+export const NEUTRAL_TONE: DsdDimensionTone = {
+  badge: "bg-gray-50 text-gray-700 border-gray-200",
+  bar: "bg-gray-400",
+  header: "bg-gray-50 border-gray-200",
 };
 
-export function perspectiveClasses(perspective: string): string {
-  return PERSPECTIVE_CLASSES[perspective] || "bg-gray-50 text-gray-700 border-gray-200";
+/** Tone of a dimension, by its position in the taxonomy; gray while the taxonomy is not available. */
+export function dimensionTone(dimension: string | null | undefined, taxonomy: DsdTaxonomy | null | undefined): DsdDimensionTone {
+  const i = taxonomy?.dimensions.findIndex((d) => d.name === dimension) ?? -1;
+  return i >= 0 && i < DIMENSION_TONES.length ? DIMENSION_TONES[i] : NEUTRAL_TONE;
 }
 
 /**

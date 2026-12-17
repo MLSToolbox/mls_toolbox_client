@@ -21,6 +21,7 @@ import { DsdDifferenceCardComponent } from "./components/dsd-difference-card.com
 import { DsdDifferencesTableComponent } from "./components/dsd-differences-table.component";
 import { DsdFileListComponent, DsdFileTreeNodeComponent } from "./components/dsd-file-list.component";
 import { DsdDictionaryDialogComponent } from "./components/dsd-dictionary-dialog.component";
+import { DsdTaxonomyDialogComponent } from "./components/dsd-taxonomy-dialog.component";
 import { DsdExpandableTextComponent } from "./components/dsd-expandable-text.component";
 
 @NgModule({
@@ -38,6 +39,7 @@ import { DsdExpandableTextComponent } from "./components/dsd-expandable-text.com
     DsdFileListComponent,
     DsdFileTreeNodeComponent,
     DsdDictionaryDialogComponent,
+    DsdTaxonomyDialogComponent,
     DsdExpandableTextComponent
   ],
   imports: [

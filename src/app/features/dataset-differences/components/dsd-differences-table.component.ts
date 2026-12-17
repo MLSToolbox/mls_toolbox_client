@@ -18,8 +18,8 @@ const COLUMN_CLASSES: Record<string, { th: string; td: string }> = {
 const CLAMPED_COLUMNS = new Set<string>(["column_or_file", "value_a", "value_b", "detail"]);
 
 /**
- * The differences as a table with exactly the 7 columns of the taxonomy v0.1,
- * in their order (the view asked for by the tutors). It receives the list
+ * The differences as a table with exactly the 7 columns of the result of the
+ * core, in their order (the view asked for by the tutors). It receives the list
  * already filtered by the panel and starts in the order given by the core
  * (by code, as the CSV). A click on a header sorts by that column: ascending,
  * descending, and back to the order of the core.

@@ -97,7 +97,7 @@ interface DictionaryView {
               </table>
             </section>
 
-            <!-- Codes of the taxonomy v0.1: names and paths come from the tree of the core -->
+            <!-- Codes of the taxonomy: names, paths and definitions come from the tree of the core -->
             <section *ngIf="codes.length > 0" class="mb-2">
               <button
                 type="button"
@@ -109,7 +109,7 @@ interface DictionaryView {
                      fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                 </svg>
-                <span class="text-base font-bold" style="color: rgb(0, 32, 96);">Codes of the taxonomy v0.1</span>
+                <span class="text-base font-bold" style="color: rgb(0, 32, 96);">Codes of the taxonomy<ng-container *ngIf="taxonomyVersion"> {{ taxonomyVersion }}</ng-container></span>
                 <span class="text-sm text-gray-500">({{ codes.length }})</span>
               </button>
               <table *ngIf="showCodes" id="dsd-dictionary-codes" class="w-full text-sm border border-gray-200 rounded-lg mt-1">
@@ -119,7 +119,7 @@ interface DictionaryView {
                     <td class="py-2 px-3">
                       <div class="font-semibold text-gray-900">{{ c.name }}</div>
                       <div *ngIf="c.path" class="text-xs text-gray-500 mb-1">{{ c.path }}</div>
-                      <div class="text-gray-700">{{ c.definition || 'Definition not available right now.' }}</div>
+                      <div class="text-gray-700">{{ c.definition || 'No definition of its own (it is a group in the diagram of the taxonomy).' }}</div>
                     </td>
                   </tr>
                 </tbody>
@@ -137,6 +137,8 @@ export class DsdDictionaryDialogComponent implements OnChanges {
   @Output() visibleChange = new EventEmitter<boolean>();
   @Input() loading = false;
   @Input() error: string | null = null;
+  /** Version of the taxonomy (GET /dsd/taxonomy), for the title of the codes; null while it is not available. */
+  @Input() taxonomyVersion: string | null = null;
 
   @ViewChild("panel") panel?: ElementRef<HTMLElement>;
   @ViewChild("closeButton") closeButton?: ElementRef<HTMLButtonElement>;
@@ -204,9 +206,9 @@ export class DsdDictionaryDialogComponent implements OnChanges {
     }
   }
 
-  /** Every code in the order of the tree (taxonomy_v01), with its definition from `codes`. */
+  /** Every code in the order of the tree (taxonomy_tree), with its definition from `codes`. */
   private buildCodes(d: DsdDictionary): CodeView[] {
-    const tree = d.taxonomy_v01 || {};
+    const tree = d.taxonomy_tree || {};
     const definitions = d.codes || {};
     const order = [...Object.keys(tree), ...Object.keys(definitions).filter((k) => k !== "_about" && !(k in tree))];
     return order.map((code) => ({

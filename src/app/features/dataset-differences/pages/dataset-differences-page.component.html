@@ -2,7 +2,7 @@
   <!-- Tool Header -->
   <app-tool-header
     [toolName]="'Dataset Version Differences'"
-    [toolDescription]="'Compare two versions of a dataset and list the differences that count (taxonomy v0.1)'"
+    [toolDescription]="'Compare two versions of a dataset and list the differences that count (' + taxonomyName + ')'"
     [iconClass]="'pi-clone'">
   </app-tool-header>
 
@@ -84,11 +84,16 @@
           <p class="text-sm font-medium text-blue-900 mb-1">What is compared?</p>
           <p class="text-sm text-blue-700">
             The data files of each version (CSV, TSV, Parquet, JSON Lines, JSON tables) and their metadata (README,
-            citation, dataset cards...). Only the differences that count in the taxonomy v0.1 are listed.
+            citation, dataset cards...). Only the differences that count in the {{ taxonomyName }} are listed.
           </p>
-          <button type="button" (click)="onOpenDictionary()" class="mt-2 text-sm font-medium text-blue-800 underline hover:text-blue-900">
-            See the dictionary
-          </button>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <button type="button" (click)="onOpenDictionary()" class="text-sm font-medium text-blue-800 underline hover:text-blue-900">
+              See the dictionary
+            </button>
+            <button type="button" (click)="onOpenTaxonomy()" class="text-sm font-medium text-blue-800 underline hover:text-blue-900">
+              See the taxonomy
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -193,8 +198,9 @@
         <app-dsd-differences
           [differences]="comparison.differences"
           [emptyReason]="emptyReason"
-          [dictionary]="dictionary"
-          (help)="onOpenDictionary()">
+          [taxonomy]="taxonomy"
+          (help)="onOpenDictionary()"
+          (openTaxonomy)="onOpenTaxonomy($event)">
         </app-dsd-differences>
       </div>
     </div>
@@ -205,6 +211,17 @@
     [(visible)]="showDictionary"
     [dictionary]="dictionary"
     [loading]="dictionaryLoading"
-    [error]="dictionaryError">
+    [error]="dictionaryError"
+    [taxonomyVersion]="taxonomy?.version ?? null">
   </app-dsd-dictionary-dialog>
+
+  <!-- Taxonomy (also from the upload step, without a result) -->
+  <app-dsd-taxonomy-dialog
+    [(visible)]="showTaxonomy"
+    [taxonomy]="taxonomy"
+    [loading]="taxonomyLoading"
+    [error]="taxonomyError"
+    [counts]="phase === 'result' ? resultCounts : null"
+    [highlightCode]="taxonomyHighlight">
+  </app-dsd-taxonomy-dialog>
 </div>
