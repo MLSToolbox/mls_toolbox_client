@@ -1,16 +1,15 @@
 <div class="min-h-[calc(100vh-64px)] flex flex-col bg-gray-50">
-  <!-- Tool name and steps in one strip (stacked below lg). Own markup: app-tool-header is shared and takes a whole row. -->
-  <header class="bg-white border-b border-gray-200 shadow-sm px-6 py-3 overflow-hidden flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-    <div class="flex items-center gap-3 min-w-0">
-      <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color: rgb(0, 32, 96);" aria-hidden="true">
-        <i class="pi pi-clone text-white text-lg"></i>
+  <!-- Steps: the same band as in Code Assessment (sticky too, from lg). The name of the tool is a small detail inside it:
+       from lg it is out of the flow, at the height of the circles, so it neither moves the steps from the centre nor
+       makes the band taller; below lg it goes above the steps. -->
+  <header class="relative lg:sticky lg:top-0 z-10 flex-shrink-0 w-full py-4 px-4 border-b border-gray-200" style="background: linear-gradient(to bottom, #f8fafc 0%, #ffffff 100%);">
+    <div class="flex items-center gap-2 mb-3 lg:mb-0 lg:absolute lg:left-6 lg:top-4 lg:h-12">
+      <div class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0" style="background-color: rgba(0, 32, 96, 0.1);" aria-hidden="true">
+        <i class="pi pi-clone text-xs" style="color: rgb(0, 32, 96);"></i>
       </div>
-      <div class="min-w-0">
-        <h2 class="text-lg font-bold leading-tight m-0" style="color: rgb(0, 32, 96);">Dataset Version Differences</h2>
-        <p class="text-sm text-gray-600 m-0">Compare two versions of a dataset and list the differences that count ({{ taxonomyName }})</p>
-      </div>
+      <h2 class="text-xs font-semibold m-0" style="color: rgb(75, 85, 99);">Dataset Version Differences</h2>
     </div>
-    <app-dsd-stepper class="block w-full lg:w-auto lg:flex-shrink-0" [steps]="steps" [states]="stepStates"></app-dsd-stepper>
+    <app-dsd-stepper [steps]="steps" [states]="stepStates"></app-dsd-stepper>
   </header>
 
   <!-- Error Alert (upload, compare and download) -->
@@ -40,6 +39,7 @@
 
     <div class="text-center mb-8">
       <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Upload the two versions</h2>
+      <p class="text-gray-600 mb-1">Compare two versions of a dataset and list the differences that count ({{ taxonomyName }}).</p>
       <p class="text-gray-600">Choose one .zip per version of the dataset: the old one (A) and the new one (B).</p>
     </div>
 

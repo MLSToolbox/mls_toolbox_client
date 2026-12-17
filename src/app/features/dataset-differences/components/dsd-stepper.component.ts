@@ -2,73 +2,75 @@ import { Component, Input } from "@angular/core";
 import { DsdStep, DsdStepState } from "../models/dataset-differences.models";
 
 /**
- * Steps of the page (Upload versions -> Compare -> Results), with the colours
- * of the stepper of Code Assessment: green circle with a check when done, blue
- * (with a pulse) for the current step, grey for the pending ones, and lines
- * joining them. Compact, without a background of its own: it goes inside the
- * header of the page. From lg the label is next to the circle; below lg, under
- * it. The page decides the state of each step.
+ * Steps of the page (Upload versions -> Compare -> Results), with the look of
+ * the stepper of the Code Assessment page: one continuous track that fills up
+ * to the current step, navy circle (with a pulse) for the current step, green
+ * with a check when done, white for the pending ones, and the labels below.
+ * That stepper is written inside its page, so it cannot be reused. The band
+ * around it belongs to the page, which also decides the state of each step.
  */
 @Component({
   selector: "app-dsd-stepper",
   template: `
-    <ol class="max-w-3xl mx-auto flex items-center justify-between lg:gap-3" aria-label="Progress">
-      <ng-container *ngFor="let step of steps; let i = index; let last = last">
-        <li class="flex flex-col lg:flex-row items-center gap-2"
+    <!-- Narrower from lg to xl: the name of the tool is on the left of the band -->
+    <div class="relative max-w-4xl lg:max-w-xl xl:max-w-4xl mx-auto">
+      <!-- The columns are equal and each circle is centred in its own, so the track goes from the centre of the first
+           circle to the centre of the last one -->
+      <div class="absolute top-6 h-1 bg-gray-200 rounded-full" [style.left.%]="trackInset" [style.right.%]="trackInset"></div>
+      <div class="absolute top-6 h-1 rounded-full transition-all duration-700 ease-out"
+           style="background: linear-gradient(90deg, rgb(0, 32, 96), rgb(0, 71, 171));"
+           [style.left.%]="trackInset" [style.width.%]="progressWidth"></div>
+
+      <ol class="relative flex list-none m-0 p-0" aria-label="Progress">
+        <li *ngFor="let step of steps; let i = index" class="flex-1 basis-0 flex flex-col items-center"
             [attr.aria-current]="stateOf(i) === 'current' ? 'step' : null">
           <div
-            class="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 relative"
+            class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 relative"
             [ngClass]="{
-              'bg-gradient-to-br text-white': stateOf(i) !== 'pending',
-              'from-blue-500 to-blue-700 shadow-md shadow-blue-500/50': stateOf(i) === 'current',
-              'from-green-400 to-green-600 shadow-md shadow-green-500/30': stateOf(i) === 'done',
+              'text-white': stateOf(i) !== 'pending',
+              'scale-110 shadow-xl': stateOf(i) === 'current',
+              'bg-gradient-to-br from-green-400 to-green-600 shadow-lg shadow-green-500/30': stateOf(i) === 'done',
               'bg-white border-2 border-gray-300 text-gray-400': stateOf(i) === 'pending'
-            }">
+            }"
+            [style.background]="stateOf(i) === 'current' ? 'linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 71, 171) 100%)' : null">
             <span *ngIf="stateOf(i) === 'current'"
-                  class="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-20"></span>
+                  class="absolute inset-0 rounded-full animate-ping opacity-20" style="background: rgb(0, 32, 96);"></span>
             <span *ngIf="stateOf(i) !== 'done'" class="relative z-10">{{ step.number }}</span>
             <svg *ngIf="stateOf(i) === 'done'"
-                 class="w-5 h-5 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+                 class="w-6 h-6 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
             </svg>
           </div>
           <span
-            class="text-xs lg:text-sm font-semibold text-center whitespace-nowrap transition-all duration-300"
+            class="text-xs font-semibold text-center mt-2 transition-all duration-300 max-w-[80px]"
             [ngClass]="{
-              'text-blue-700': stateOf(i) === 'current',
+              'scale-105': stateOf(i) === 'current',
               'text-green-600': stateOf(i) === 'done',
               'text-gray-400': stateOf(i) === 'pending'
-            }">
+            }"
+            [style.color]="stateOf(i) === 'current' ? 'rgb(0, 32, 96)' : null">
             {{ step.label }}
           </span>
         </li>
-
-        <!-- Below lg the line is raised to the height of the circles (the labels are under them) -->
-        <li *ngIf="!last" aria-hidden="true"
-            class="flex-1 lg:flex-none lg:w-10 h-1 mx-3 lg:mx-0 -mt-6 lg:mt-0 rounded-full transition-all duration-500 relative overflow-hidden"
-            [ngClass]="stateOf(i) === 'done' ? 'bg-gradient-to-r from-blue-500 to-blue-600' : 'bg-gray-200'">
-          <div *ngIf="stateOf(i) === 'done'"
-               class="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-40 dsd-shimmer">
-          </div>
-        </li>
-      </ng-container>
-    </ol>
+      </ol>
+    </div>
   `,
-  styles: [`
-    @keyframes dsd-shimmer {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
-    }
-    .dsd-shimmer {
-      animation: dsd-shimmer 2s infinite;
-    }
-  `],
   standalone: false,
 })
 export class DsdStepperComponent {
   @Input() steps: DsdStep[] = [];
   /** State of each step, in the same order as `steps`. */
   @Input() states: DsdStepState[] = [];
+
+  /** Distance (%) from each side to the centre of the first and last circles: half a column. */
+  get trackInset(): number {
+    return this.steps.length ? 50 / this.steps.length : 0;
+  }
+
+  /** Width (%) of the filled part of the track: up to the centre of the current circle. */
+  get progressWidth(): number {
+    return this.steps.length ? (Math.max(0, this.states.indexOf("current")) * 100) / this.steps.length : 0;
+  }
 
   stateOf(index: number): DsdStepState {
     return this.states[index] || "pending";
