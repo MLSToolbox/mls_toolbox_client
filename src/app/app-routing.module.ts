@@ -27,6 +27,13 @@ const routes: Routes = [
         (m) => m.CodeAssessmentModule
       ),
   },
+  {
+    path: "dataset_differences",
+    loadChildren: () =>
+      import("./features/dataset-differences/dataset-differences.module").then(
+        (m) => m.DatasetDifferencesModule
+      ),
+  },
 ];
 
 @NgModule({

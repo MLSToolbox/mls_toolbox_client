@@ -1,0 +1,255 @@
+<div class="min-h-[calc(100vh-64px)] flex flex-col bg-gray-50">
+  <!-- Steps: the same band as in Code Assessment (sticky too, from lg). The name of the tool is a small detail inside it:
+       from lg it is out of the flow, at the height of the circles, so it neither moves the steps from the centre nor
+       makes the band taller; below lg it goes above the steps. -->
+  <header class="relative lg:sticky lg:top-0 z-10 flex-shrink-0 w-full py-4 px-4 border-b border-gray-200" style="background: linear-gradient(to bottom, #f8fafc 0%, #ffffff 100%);">
+    <div class="flex items-center gap-2 mb-3 lg:mb-0 lg:absolute lg:left-6 lg:top-4 lg:h-12">
+      <div class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0" style="background-color: rgba(0, 32, 96, 0.1);" aria-hidden="true">
+        <i class="pi pi-clone text-xs" style="color: rgb(0, 32, 96);"></i>
+      </div>
+      <h2 class="text-xs font-semibold m-0" style="color: rgb(75, 85, 99);">Dataset Version Differences</h2>
+    </div>
+    <app-dsd-stepper [steps]="steps" [states]="stepStates"></app-dsd-stepper>
+  </header>
+
+  <!-- Error Alert (upload, compare and download) -->
+  <ng-template #errorAlert>
+    <div *ngIf="error" class="bg-red-50 border border-red-200 rounded-lg p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400" role="alert" tabindex="-1">
+      <div class="flex items-start justify-between">
+        <div class="flex gap-3">
+          <svg class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <div>
+            <p class="text-sm font-medium text-red-900">Something went wrong</p>
+            <p class="text-sm text-red-700 mt-1">{{ error }}</p>
+          </div>
+        </div>
+        <button type="button" (click)="onClearError()" class="text-red-600 hover:text-red-800 transition-colors" aria-label="Close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </ng-template>
+
+  <!-- Step 1: Upload -->
+  <div *ngIf="phase === 'upload'" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <div class="text-center mb-8">
+      <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Upload the two versions</h2>
+      <p class="text-gray-600 mb-1">Compare two versions of a dataset and list the differences that count<ng-container *ngIf="taxonomy"> ({{ taxonomyName }})</ng-container>.</p>
+      <p class="text-gray-600">Choose one .zip per version of the dataset: the old one (A) and the new one (B).</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <app-dsd-zip-dropzone
+        letter="A"
+        label="Version A (old)"
+        hint="The previous version of the dataset"
+        inputId="dsd-name-a"
+        [value]="versionA"
+        (valueChange)="onVersionChange('a', $event)">
+      </app-dsd-zip-dropzone>
+      <app-dsd-zip-dropzone
+        letter="B"
+        label="Version B (new)"
+        hint="The new version of the dataset"
+        inputId="dsd-name-b"
+        [value]="versionB"
+        (valueChange)="onVersionChange('b', $event)">
+      </app-dsd-zip-dropzone>
+    </div>
+
+    <div class="mt-8 flex flex-col items-center gap-3">
+      <!-- The error goes next to the button that the user has just pressed -->
+      <div *ngIf="error" #compareError class="w-full max-w-2xl">
+        <ng-container *ngTemplateOutlet="errorAlert"></ng-container>
+      </div>
+      <button
+        type="button"
+        (click)="onCompare()"
+        [disabled]="!canCompare"
+        [attr.title]="canCompare ? null : compareHint"
+        [attr.aria-describedby]="canCompare ? null : 'dsd-compare-hint'"
+        class="px-8 py-3 text-white rounded-lg font-medium transition-colors duration-200 flex items-center gap-2 disabled:bg-gray-300 disabled:cursor-not-allowed"
+        [style.background]="canCompare ? 'linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 71, 171) 100%)' : null">
+        <i class="pi pi-sync" aria-hidden="true"></i>
+        {{ failedStep === 2 && uploadResponse ? 'Try the comparison again' : 'Compare' }}
+      </button>
+      <span *ngIf="!canCompare" id="dsd-compare-hint" class="sr-only">{{ compareHint }}</span>
+    </div>
+
+    <div class="mt-8 p-4 bg-blue-50 rounded-lg border border-blue-100">
+      <div class="flex gap-3">
+        <svg class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <div>
+          <p class="text-sm font-medium text-blue-900 mb-1">What is compared?</p>
+          <p class="text-sm text-blue-700">
+            The data files of each version (CSV, TSV, Parquet, JSON Lines, JSON tables) and their metadata (README,
+            citation, dataset cards...). Only the differences that count in the {{ taxonomyName }} are listed.
+          </p>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <button type="button" (click)="onOpenDictionary()" class="text-sm font-medium text-blue-800 underline hover:text-blue-900">
+              See the dictionary
+            </button>
+            <button type="button" (click)="onOpenTaxonomy()" class="text-sm font-medium text-blue-800 underline hover:text-blue-900">
+              See the taxonomy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Uploading / comparing -->
+  <div *ngIf="isBusy" class="flex-1 min-h-[50vh] flex items-center justify-center" role="status" aria-live="polite">
+    <div class="text-center max-w-md px-8">
+      <div class="mb-6">
+        <div class="w-24 h-24 mx-auto rounded-full bg-blue-100 flex items-center justify-center">
+          <svg class="w-12 h-12 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </div>
+      </div>
+      <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Comparing...</h2>
+      <p class="text-gray-600 mb-2">{{ busyMessage }}</p>
+      <p class="text-sm text-gray-500">This can take a few seconds.</p>
+    </div>
+  </div>
+
+  <!-- Step 3: Results (side bar + main area, as in Code Assessment) -->
+  <div *ngIf="phase === 'result' && comparison" class="flex-1 flex flex-col lg:flex-row">
+    <!-- Side bar -->
+    <aside class="w-full lg:w-80 lg:flex-shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-gray-200 flex flex-col"
+           aria-label="Comparison summary">
+      <div class="border-b border-gray-200 px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50">
+        <button
+          type="button"
+          (click)="onNewComparison()"
+          class="w-full px-3 py-2 mb-3 text-sm font-medium text-white rounded-lg transition-all hover:shadow-lg flex items-center justify-center gap-2"
+          style="background: linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 50, 120) 100%);">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          New comparison
+        </button>
+        <button
+          type="button"
+          (click)="onDownloadCsv()"
+          [disabled]="isDownloading"
+          class="w-full px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+          <svg *ngIf="!isDownloading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <i *ngIf="isDownloading" class="pi pi-spin pi-spinner text-sm" aria-hidden="true"></i>
+          Download CSV
+        </button>
+        <div role="group" aria-labelledby="dsd-reference-title" class="mt-3">
+          <p id="dsd-reference-title" class="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1.5">Reference</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              (click)="onOpenDictionary()"
+              title="What does each column, status and code mean?"
+              class="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <i class="pi pi-question-circle text-sm" aria-hidden="true"></i>
+              Dictionary
+            </button>
+            <button
+              type="button"
+              (click)="onOpenTaxonomy()"
+              title="The taxonomy of the differences, as a table"
+              class="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+              <i class="pi pi-sitemap text-sm" aria-hidden="true"></i>
+              Taxonomy
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-5 lg:overflow-y-auto">
+        <!-- Versions -->
+        <section aria-labelledby="dsd-versions-title">
+          <div class="flex items-center justify-between mb-2">
+            <h3 id="dsd-versions-title" class="text-sm font-bold text-gray-900 m-0">Versions</h3>
+            <app-dsd-status-pill [status]="comparison.header.comparison_status" [label]="statusLabel" [meaning]="statusMeaning"></app-dsd-status-pill>
+          </div>
+          <div class="space-y-3">
+            <div *ngFor="let side of ['a', 'b']" class="rounded-lg border border-gray-100 bg-gray-50 p-3">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 m-0">
+                Version {{ side === 'a' ? 'A (old)' : 'B (new)' }}
+              </p>
+              <p class="text-sm font-bold break-all mb-2" style="color: rgb(0, 32, 96);">
+                {{ side === 'a' ? comparison.header.version_a : comparison.header.version_b }}
+              </p>
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs m-0">
+                <dt class="text-gray-600">Rows &times; columns</dt>
+                <dd class="text-gray-900 font-medium text-right m-0">{{ rowsByColumns($any(side)) }}</dd>
+                <dt class="text-gray-600">Data files</dt>
+                <dd class="text-gray-900 font-medium text-right m-0">{{ dataFiles($any(side)) }}</dd>
+                <ng-container *ngIf="uploadResponse">
+                  <dt class="text-gray-600">Files in the zip</dt>
+                  <dd class="text-gray-900 font-medium text-right m-0">
+                    {{ side === 'a' ? uploadResponse.version_a.n_files : uploadResponse.version_b.n_files }}
+                  </dd>
+                </ng-container>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- Files of each version -->
+        <section *ngIf="uploadResponse" class="space-y-2" aria-label="Files of each version">
+          <app-dsd-file-list letter="A" [version]="uploadResponse.version_a"></app-dsd-file-list>
+          <app-dsd-file-list letter="B" [version]="uploadResponse.version_b"></app-dsd-file-list>
+        </section>
+
+        <p *ngIf="comparison.header.fork_version" class="text-xs text-gray-400 m-0">Tool version: {{ comparison.header.fork_version }}</p>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <div class="flex-1 min-w-0">
+      <div class="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <ng-container *ngTemplateOutlet="errorAlert"></ng-container>
+
+        <app-dsd-result-header
+          [header]="comparison.header"
+          [statusLabel]="statusLabel"
+          [statusMeaning]="statusMeaning">
+        </app-dsd-result-header>
+
+        <app-dsd-differences
+          [differences]="comparison.differences"
+          [emptyReason]="emptyReason"
+          [taxonomy]="taxonomy"
+          (openTaxonomy)="onOpenTaxonomy($event)">
+        </app-dsd-differences>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dictionary -->
+  <app-dsd-dictionary-dialog
+    [(visible)]="showDictionary"
+    [dictionary]="dictionary"
+    [loading]="dictionaryLoading"
+    [error]="dictionaryError"
+    [taxonomyVersion]="taxonomy?.version ?? null">
+  </app-dsd-dictionary-dialog>
+
+  <!-- Taxonomy (also from the upload step, without a result) -->
+  <app-dsd-taxonomy-dialog
+    [(visible)]="showTaxonomy"
+    [taxonomy]="taxonomy"
+    [loading]="taxonomyLoading"
+    [error]="taxonomyError"
+    [counts]="phase === 'result' ? resultCounts : null"
+    [highlightCode]="taxonomyHighlight">
+  </app-dsd-taxonomy-dialog>
+</div>
