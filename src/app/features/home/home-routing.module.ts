@@ -6,6 +6,10 @@ const routes: Routes = [
   {
     path: "",
     component: HomeComponent,
+    data: {
+      title: "Home",
+      description: "MLS Toolbox: a collection of tools for MLOps maintaining good software engineering practices, from pipeline cohesion analysis to pipeline generation."
+    }
   },
 ];
 

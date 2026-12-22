@@ -5,7 +5,11 @@ const routes: Routes = [
   {
     path:"",
     component:GraphComponent,
-    runGuardsAndResolvers:"always"
+    runGuardsAndResolvers:"always",
+    data: {
+      title: "Pipeline Editor",
+      description: "Visual editor to design and generate Machine Learning pipelines in MLS Toolbox."
+    }
   }
 ];
 @NgModule({
