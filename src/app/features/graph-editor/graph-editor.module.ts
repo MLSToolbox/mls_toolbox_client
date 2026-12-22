@@ -16,7 +16,6 @@ import { CustomConnectionComponent } from "./components/custom-connection/custom
 import { FocusHandlerComponent } from "./components/focus-handler/focus-handler.component";
 import { GraphEditorComponent } from "./components/graph-editor/graph-editor.component";
 import { DialogModule } from "primeng/dialog";
-import { AccordionModule } from "primeng/accordion";
 import { TooltipModule } from "primeng/tooltip";
 import { FloatLabelModule } from "primeng/floatlabel";
 import { ButtonModule } from "primeng/button";
@@ -48,7 +47,6 @@ import { SharedModule } from "@shared/shared.module";
     DialogModule,
     SharedModule,
     ScrollPanelModule,
-    AccordionModule,
     TooltipModule,
     FloatLabelModule,
     ButtonModule,
