@@ -8,7 +8,7 @@ import { TreeStructure, ChildChild } from '@app/core/models/upload-zip.model';
 @Component({
   selector: 'app-project-sidebar',
   template: `
-    <div class="w-80 bg-white border-r border-gray-200 flex flex-col flex-shrink-0">
+    <div class="w-80 h-full bg-white border-r border-gray-200 flex flex-col flex-shrink-0">
       <div class="border-b border-gray-200 px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50">
         <!-- New Analysis Button -->
         <button
