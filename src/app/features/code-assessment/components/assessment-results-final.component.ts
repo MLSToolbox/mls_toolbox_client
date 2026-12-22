@@ -616,6 +616,7 @@ interface FileMetricsData {
                       </div>
                     </div>
 
+                    <!-- Para quitar la modal de comparacion borrar desde aqui -->
                     <!-- Compare with previous version: opens a modal with the
                          pre-rework (single shared_type, direct pairs only)
                          SCPM result for this same module, side by side with
@@ -630,6 +631,7 @@ interface FileMetricsData {
                         Compare SCPm with LCCml
                       </button>
                     </div>
+                    <!-- Hasta aqui -->
 
                     <!-- Connection Metrics -->
                     <div class="grid grid-cols-4 gap-4">
@@ -990,7 +992,7 @@ interface FileMetricsData {
           <div class="space-y-3">
             <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Previous version</div>
             <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
-              <div class="text-xs text-gray-500 mb-1">SCPm Score</div>
+              <div class="text-xs text-gray-500 mb-1">LCCml Score</div>
               <div class="text-xl font-bold text-gray-800">
                 {{ legacyComparisonData.legacy.scpm !== null ? legacyComparisonData.legacy.scpm.toFixed(2) : 'N/A' }}
               </div>
