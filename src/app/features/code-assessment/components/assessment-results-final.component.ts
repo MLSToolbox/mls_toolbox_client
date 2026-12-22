@@ -616,6 +616,7 @@ interface FileMetricsData {
                       </div>
                     </div>
 
+                    <!-- Para quitar la modal de comparacion borrar desde aqui -->
                     <!-- Compare with previous version: opens a modal with the
                          pre-rework (single shared_type, direct pairs only)
                          SCPM result for this same module, side by side with
@@ -630,6 +631,7 @@ interface FileMetricsData {
                         Compare SCPm with LCCml
                       </button>
                     </div>
+                    <!-- Hasta aqui -->
 
                     <!-- Connection Metrics -->
                     <div class="grid grid-cols-4 gap-4">
