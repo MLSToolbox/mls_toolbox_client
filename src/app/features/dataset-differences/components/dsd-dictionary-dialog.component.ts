@@ -16,6 +16,8 @@ import {
 
 interface DictionaryEntry {
   key: string;
+  /** Label shown in the page for this key (only the comparison statuses have one). */
+  label?: string;
   meaning: string;
 }
 
@@ -91,7 +93,10 @@ interface DictionaryView {
                 <tbody class="divide-y divide-gray-100">
                   <tr *ngFor="let entry of section.entries" class="align-top">
                     <td class="py-2 px-3 font-mono font-semibold whitespace-nowrap w-1/4" style="color: rgb(0, 32, 96);">{{ entry.key }}</td>
-                    <td class="py-2 px-3 text-gray-700">{{ entry.meaning }}</td>
+                    <td class="py-2 px-3 text-gray-700">
+                      <div *ngIf="entry.label" class="font-semibold text-gray-900">{{ entry.label }}</div>
+                      {{ entry.meaning }}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -224,17 +229,17 @@ export class DsdDictionaryDialogComponent implements OnChanges {
     return [
       this.view("Columns of the table", d.differences, columnOrder),
       this.view("Header fields", d.header),
-      this.view("Comparison status values", d.comparison_status_values),
+      this.view("Comparison status values", d.comparison_status_values, [], d.comparison_status_labels),
       this.view("Dimensions", d.perspective_values),
       this.view("What is not included", d.not_included),
     ].filter((s) => s.entries.length > 0 || !!s.about);
   }
 
   /** `_about` is the introduction of the section, not a row. */
-  private view(title: string, section: DsdDictionarySection | undefined, order: string[] = []): DictionaryView {
+  private view(title: string, section: DsdDictionarySection | undefined, order: string[] = [], labels: DsdDictionarySection = {}): DictionaryView {
     const entries = Object.entries(section || {})
       .filter(([key]) => key !== "_about")
-      .map(([key, meaning]) => ({ key, meaning: String(meaning) }));
+      .map(([key, meaning]) => ({ key, label: labels[key], meaning: String(meaning) }));
     if (order.length) {
       const rank = (key: string) => {
         const i = order.indexOf(key);

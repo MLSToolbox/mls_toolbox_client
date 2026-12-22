@@ -76,7 +76,12 @@ export interface DsdTaxonomyTreeEntry {
 export interface DsdDictionary {
   _about?: string;
   header?: DsdDictionarySection;
+  /** What happened with the tables and the metadata, by status. */
   comparison_status_values?: DsdDictionarySection;
+  /** Short label of each status. */
+  comparison_status_labels?: DsdDictionarySection;
+  /** What to show instead of "rows × columns" when there is no count, by status. */
+  comparison_status_sizes?: DsdDictionarySection;
   differences?: DsdDictionarySection;
   perspective_values?: DsdDictionarySection;
   not_included?: DsdDictionarySection;
@@ -195,30 +200,30 @@ export interface DsdSelectedVersion {
 
 export type DsdPageStep = "upload" | "comparing" | "result";
 
-/** Readable label and colour of a comparison status (see `statusPill`). */
-export interface DsdStatusPill {
-  label: string;
-  tone: "green" | "amber" | "red" | "gray";
-}
+/** Colour of a comparison status (see `statusTone`). */
+export type DsdStatusTone = "green" | "blue" | "amber" | "gray";
 
-/** Statuses of the service and how the page shows them; any other value is shown as it comes, in gray. */
-export function statusPill(status: string | null | undefined): DsdStatusPill {
+/**
+ * Colour of each status of the service; the texts come from the dictionary (`comparison_status_*`), never from here.
+ * The metadata are compared whatever the status, so there is no error colour: blue only informs that there are no
+ * table differences to show, and amber marks a file that could not be read and may need a look.
+ */
+export function statusTone(status: string | null | undefined): DsdStatusTone {
   switch (status) {
     case "ok":
-      return { label: "OK", tone: "green" };
     case "identical_content":
-      return { label: "Identical data", tone: "green" };
-    case "too_large":
+      return "green";
     case "mixed_columns":
+    case "too_large":
     case "no_data":
     case "absent_old":
     case "absent_new":
-      return { label: "Not compared", tone: "amber" };
+      return "blue";
     case "parse_failed":
     case "download_failed":
-      return { label: "Error", tone: "red" };
+      return "amber";
     default:
-      return { label: status || "unknown", tone: "gray" };
+      return "gray";
   }
 }
 

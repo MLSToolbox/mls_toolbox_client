@@ -71,6 +71,8 @@ export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // the version of the taxonomy in the texts, the colours of the dimensions and the Taxonomy window
     this.loadTaxonomy();
+    // the label and the texts of the comparison status, ready before the first result
+    this.loadDictionary();
   }
 
   ngOnDestroy(): void {
@@ -114,6 +116,12 @@ export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
     return this.taxonomy ? `taxonomy ${this.taxonomy.version}` : "taxonomy";
   }
 
+  /** Short label of the comparison status, from the dictionary (null if unknown or not available). */
+  get statusLabel(): string | null {
+    const status = this.comparison?.header.comparison_status;
+    return (status && this.dictionary?.comparison_status_labels?.[status]) || null;
+  }
+
   /** Meaning of the comparison status, from the dictionary (null if "ok", unknown or not available). */
   get statusMeaning(): string | null {
     const status = this.comparison?.header.comparison_status;
@@ -126,7 +134,7 @@ export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
     const status = this.comparison?.header.comparison_status;
     if (!status || status === "ok") return null;
     const meaning = this.statusMeaning;
-    return meaning ? `Comparison status "${status}": ${meaning}` : `Comparison status: "${status}".`;
+    return meaning ?? `Comparison status: ${this.statusLabel ?? status}.`;
   }
 
   /** A new zip or name means a new upload. */
@@ -255,9 +263,20 @@ export class DatasetDifferencesPageComponent implements OnInit, OnDestroy {
     const rows = side === "a" ? h.n_rows_a : h.n_rows_b;
     const columns = side === "a" ? h.n_columns_a : h.n_columns_b;
     if (rows === null || rows === undefined || columns === null || columns === undefined) {
-      return "not read";
+      return this.sizeText(side);
     }
     return `${rows.toLocaleString("en-US")} × ${columns.toLocaleString("en-US")}`;
+  }
+
+  /**
+   * Text of the dictionary for a version without counts. A version without data files says so, also when the other one
+   * has them (absent_old, absent_new). Without the text, the code of the status.
+   */
+  private sizeText(side: "a" | "b"): string {
+    const h = this.comparison!.header;
+    const noFiles = (side === "a" ? h.n_files_a : h.n_files_b) === 0;
+    const status = noFiles ? "no_data" : h.comparison_status;
+    return this.dictionary?.comparison_status_sizes?.[status] ?? h.comparison_status;
   }
 
   dataFiles(side: "a" | "b"): string {

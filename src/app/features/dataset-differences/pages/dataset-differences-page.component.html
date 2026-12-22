@@ -39,7 +39,7 @@
 
     <div class="text-center mb-8">
       <h2 class="text-2xl font-bold mb-2" style="color: rgb(0, 32, 96);">Upload the two versions</h2>
-      <p class="text-gray-600 mb-1">Compare two versions of a dataset and list the differences that count ({{ taxonomyName }}).</p>
+      <p class="text-gray-600 mb-1">Compare two versions of a dataset and list the differences that count<ng-container *ngIf="taxonomy"> ({{ taxonomyName }})</ng-container>.</p>
       <p class="text-gray-600">Choose one .zip per version of the dataset: the old one (A) and the new one (B).</p>
     </div>
 
@@ -177,7 +177,7 @@
         <section aria-labelledby="dsd-versions-title">
           <div class="flex items-center justify-between mb-2">
             <h3 id="dsd-versions-title" class="text-sm font-bold text-gray-900 m-0">Versions</h3>
-            <app-dsd-status-pill [status]="comparison.header.comparison_status" [meaning]="statusMeaning"></app-dsd-status-pill>
+            <app-dsd-status-pill [status]="comparison.header.comparison_status" [label]="statusLabel" [meaning]="statusMeaning"></app-dsd-status-pill>
           </div>
           <div class="space-y-3">
             <div *ngFor="let side of ['a', 'b']" class="rounded-lg border border-gray-100 bg-gray-50 p-3">
@@ -187,10 +187,10 @@
               <p class="text-sm font-bold break-all mb-2" style="color: rgb(0, 32, 96);">
                 {{ side === 'a' ? comparison.header.version_a : comparison.header.version_b }}
               </p>
-              <dl class="grid grid-cols-2 gap-y-1 text-xs m-0">
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs m-0">
                 <dt class="text-gray-600">Rows &times; columns</dt>
                 <dd class="text-gray-900 font-medium text-right m-0">{{ rowsByColumns($any(side)) }}</dd>
-                <dt class="text-gray-600">Data files read</dt>
+                <dt class="text-gray-600">Data files</dt>
                 <dd class="text-gray-900 font-medium text-right m-0">{{ dataFiles($any(side)) }}</dd>
                 <ng-container *ngIf="uploadResponse">
                   <dt class="text-gray-600">Files in the zip</dt>
@@ -201,7 +201,6 @@
               </dl>
             </div>
           </div>
-          <p *ngIf="comparison.header.fork_version" class="mt-2 text-xs text-gray-400 m-0">Tool version: {{ comparison.header.fork_version }}</p>
         </section>
 
         <!-- Files of each version -->
@@ -209,6 +208,8 @@
           <app-dsd-file-list letter="A" [version]="uploadResponse.version_a"></app-dsd-file-list>
           <app-dsd-file-list letter="B" [version]="uploadResponse.version_b"></app-dsd-file-list>
         </section>
+
+        <p *ngIf="comparison.header.fork_version" class="text-xs text-gray-400 m-0">Tool version: {{ comparison.header.fork_version }}</p>
       </div>
     </aside>
 
@@ -219,6 +220,7 @@
 
         <app-dsd-result-header
           [header]="comparison.header"
+          [statusLabel]="statusLabel"
           [statusMeaning]="statusMeaning">
         </app-dsd-result-header>
 
