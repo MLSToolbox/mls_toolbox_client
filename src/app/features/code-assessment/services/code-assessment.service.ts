@@ -60,15 +60,10 @@ export class CodeAssessmentService {
   uploadFile(source: File | string): Observable<void> {
     const isFile = source instanceof File;
 
-    console.log(isFile ? '📤 Starting file upload:' : '🔗 Starting Git repository upload:',
-      isFile ? { name: (source as File).name, size: (source as File).size, type: (source as File).type } : source
-    );
-
     // Validate source
     if (isFile) {
       const validation = this.validateFile(source as File);
       if (!validation.valid) {
-        console.error('❌ File validation failed:', validation.error);
         this.updateState({
           error: {
             message: validation.error || 'Invalid file',
@@ -80,7 +75,6 @@ export class CodeAssessmentService {
     } else {
       const validation = this.validateGitUrl(source as string);
       if (!validation.valid) {
-        console.error('❌ Git URL validation failed:', validation.error);
         this.updateState({
           error: {
             message: validation.error || 'Invalid Git URL',
@@ -121,13 +115,9 @@ export class CodeAssessmentService {
 
     this.updateState(stateUpdate);
 
-    console.log('✅ Source validated, sending to API...');
-
     return this.apiService.upload(source).pipe(
       tap(response => {
-        console.log('📥 Upload response received:', response);
         if (response.success && response.data) {
-          console.log('✅ Upload successful, session ID:', response.data.session_id);
           this.updateState({
             sessionId: response.data.session_id,
             uploadResponse: response.data,
@@ -143,7 +133,6 @@ export class CodeAssessmentService {
       }),
       map(() => void 0),
       catchError(error => {
-        console.error('❌ Upload error:', error);
         const errorObj: AssessmentError = {
           message: error?.error?.error?.message || error?.error?.message || error?.message || 'Failed to upload source',
           code: 'UPLOAD_ERROR',
@@ -179,11 +168,6 @@ export class CodeAssessmentService {
   runAnalysis(options: RunAnalysisOptions): Observable<void> {
     const { sessionId } = this.currentState;
 
-    console.log('💼 code-assessment.service.runAnalysis CALLED');
-    console.log('💼 options received:', options);
-    console.log('💼 options.metrics:', options.metrics);
-    console.log('💼 options.pipeline_overrides:', options.pipeline_overrides);
-
     if (!sessionId) {
       const error: AssessmentError = {
         message: 'No session ID available. Please upload a file first.',
@@ -210,9 +194,6 @@ export class CodeAssessmentService {
     if (options.pipeline_overrides) {
       analysisData.pipeline_overrides = options.pipeline_overrides;
     }
-
-    console.log('🔬 Sending analysis request:', analysisData);
-    console.log('🔬 analysisData.analyzers:', analysisData.analyzers);
 
     return this.apiService.analyze(sessionId, analysisData).pipe(
       tap(response => {

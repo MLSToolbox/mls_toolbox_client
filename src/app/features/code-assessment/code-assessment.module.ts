@@ -13,7 +13,14 @@ import { AssessmentStepperComponent } from "./components/assessment-stepper.comp
 import { AssessmentUploadComponent } from "./components/assessment-upload.component";
 import { AssessmentStageValidationComponent, TreeNodeComponent } from "./components/assessment-stage-validation.component";
 import { AssessmentStructureComponent } from "./components/assessment-structure.component";
-import { AssessmentResultsFinalComponent, TreeNodeClickableComponent } from "./components/assessment-results-final.component";
+import { AssessmentResultsFinalComponent } from "./components/assessment-results-final.component";
+import { TreeNodeClickableComponent } from "./components/tree-node-clickable.component";
+import { LegacyComparisonModalComponent } from "./components/legacy-comparison-modal.component";
+import { CcppDetailComponent } from "./components/ccpp-detail.component";
+import { CcpmDetailComponent } from "./components/ccpm-detail.component";
+import { ScpmDetailComponent } from "./components/scpm-detail.component";
+import { ProjectSidebarComponent } from "./components/project-sidebar.component";
+import { MetricCardHeaderComponent } from "./components/metric-card-header.component";
 
 @NgModule({
   declarations: [
@@ -26,7 +33,13 @@ import { AssessmentResultsFinalComponent, TreeNodeClickableComponent } from "./c
     TreeNodeComponent,
     AssessmentStructureComponent,
     AssessmentResultsFinalComponent,
-    TreeNodeClickableComponent
+    TreeNodeClickableComponent,
+    LegacyComparisonModalComponent,
+    CcppDetailComponent,
+    CcpmDetailComponent,
+    ScpmDetailComponent,
+    ProjectSidebarComponent,
+    MetricCardHeaderComponent
   ],
   imports: [
     CommonModule,

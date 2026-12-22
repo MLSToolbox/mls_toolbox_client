@@ -48,42 +48,12 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
   constructor(private assessmentService: CodeAssessmentService) {}
 
   ngOnInit(): void {
-    console.log(
-      "🎬 AssessmentPageComponent initialized with steps:",
-      this.steps,
-    );
-    console.log("🎬 Initial state:", this.state);
-
     this.assessmentService.state$
       .pipe(takeUntil(this.destroy$))
       .subscribe((state) => {
-        console.log("📊 Assessment State Updated:", {
-          currentStep: state.currentStep,
-          stepName: this.getStepName(state.currentStep),
-          hasFile: !!state.uploadedFile,
-          sessionId: state.sessionId,
-          isUploading: state.isUploading,
-          isAnalyzing: state.isAnalyzing,
-          hasError: !!state.error,
-        });
-        console.log("📊 Stepper will receive:", {
-          steps: this.steps,
-          currentStep: state.currentStep,
-        });
         this.state = state;
         this.updateSteps(state.currentStep);
       });
-  }
-
-  private getStepName(step: number): string {
-    const names: { [key: number]: string } = {
-      1: "UPLOAD",
-      2: "STAGE_VALIDATION",
-      3: "METRICS",
-      4: "ANALYSIS",
-      5: "RESULTS",
-    };
-    return names[step] || "UNKNOWN";
   }
 
   ngOnDestroy(): void {
@@ -98,14 +68,7 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
     this.assessmentService
       .uploadFile(source)
       .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: () => {
-          console.log("Source uploaded successfully");
-        },
-        error: (error) => {
-          console.error("Upload failed:", error);
-        },
-      });
+      .subscribe();
   }
 
   /**
@@ -146,20 +109,10 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
    * Handle metrics selection and run analysis
    */
   onRunAnalysis(options: RunAnalysisOptions): void {
-    console.log("🚀 assessment-page RECEIVED options:", options);
-    console.log("🚀 options.metrics:", options.metrics);
-    console.log("🚀 Starting analysis with options:", options);
     this.assessmentService
       .runAnalysis(options)
       .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: () => {
-          console.log("✅ Analysis completed successfully");
-        },
-        error: (error) => {
-          console.error("❌ Analysis failed:", error);
-        },
-      });
+      .subscribe();
   }
 
   /**
@@ -224,7 +177,6 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
    */
   async onExportResults(): Promise<void> {
     if (!this.state.analysisResponse) {
-      console.warn("No results to export");
       return;
     }
 
@@ -232,8 +184,6 @@ export class AssessmentPageComponent implements OnInit, OnDestroy {
       this.state.analysisResponse,
     );
     saveAs(exportArtifact.blob, exportArtifact.fileName);
-
-    console.log("📥 Results exported successfully as ZIP/CSV");
   }
 
   /**

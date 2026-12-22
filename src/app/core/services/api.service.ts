@@ -24,19 +24,9 @@ export class ApiService {
     if (source instanceof File) {
       // ZIP file upload
       formData.append("file", source, source.name);
-
-      console.log('🚀 Uploading ZIP to:', `${this.baseURL}/upload`);
-      console.log('📦 File details:', {
-        name: source.name,
-        size: source.size,
-        type: source.type
-      });
     } else {
       // Git repository URL
       formData.append("git_url", source);
-
-      console.log('🚀 Uploading Git repository to:', `${this.baseURL}/upload`);
-      console.log('🔗 Git URL:', source);
     }
 
     return this.http.post<ApiResponse<UploadZipResponse>>(
