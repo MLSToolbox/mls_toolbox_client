@@ -8,9 +8,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 @Component({
   selector: 'app-legacy-comparison-modal',
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-         (click)="closed.emit()">
-      <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto" (click)="$event.stopPropagation()">
+    <app-modal-shell cardClass="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto" (closed)="closed.emit()">
         <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-xl">
           <div>
             <h3 class="text-lg font-bold text-gray-900">SCPm: Previous vs Current Version</h3>
@@ -108,8 +106,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </app-modal-shell>
   `,
   standalone: false
 })

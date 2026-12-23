@@ -11,7 +11,8 @@ import { AssessmentPageComponent } from "./pages/assessment-page.component";
 // Components
 import { AssessmentStepperComponent } from "./components/assessment-stepper.component";
 import { AssessmentUploadComponent } from "./components/assessment-upload.component";
-import { AssessmentStageValidationComponent, TreeNodeComponent } from "./components/assessment-stage-validation.component";
+import { AssessmentStageValidationComponent } from "./components/assessment-stage-validation.component";
+import { TreeNodeComponent } from "./components/tree-node.component";
 import { AssessmentStructureComponent } from "./components/assessment-structure.component";
 import { AssessmentResultsFinalComponent } from "./components/assessment-results-final.component";
 import { TreeNodeClickableComponent } from "./components/tree-node-clickable.component";
@@ -19,6 +20,11 @@ import { LegacyComparisonModalComponent } from "./components/legacy-comparison-m
 import { CcppDetailComponent } from "./components/ccpp-detail.component";
 import { CcpmDetailComponent } from "./components/ccpm-detail.component";
 import { ScpmDetailComponent } from "./components/scpm-detail.component";
+import { ModalShellComponent } from "./components/modal-shell.component";
+import { StatCardComponent } from "./components/stat-card.component";
+import { MetricDocumentationPanelComponent } from "./components/metric-documentation-panel.component";
+import { DetailedMessagesComponent } from "./components/detailed-messages.component";
+import { AggregatedMetricSummaryComponent } from "./components/aggregated-metric-summary.component";
 import { ProjectSidebarComponent } from "./components/project-sidebar.component";
 import { MetricCardHeaderComponent } from "./components/metric-card-header.component";
 
@@ -39,7 +45,12 @@ import { MetricCardHeaderComponent } from "./components/metric-card-header.compo
     CcpmDetailComponent,
     ScpmDetailComponent,
     ProjectSidebarComponent,
-    MetricCardHeaderComponent
+    MetricCardHeaderComponent,
+    ModalShellComponent,
+    StatCardComponent,
+    MetricDocumentationPanelComponent,
+    DetailedMessagesComponent,
+    AggregatedMetricSummaryComponent
   ],
   imports: [
     CommonModule,

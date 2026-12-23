@@ -26,15 +26,12 @@ import { formatUnitScore } from '../utils/score-format.util';
           </div>
         </div>
 
-        <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-          <div class="text-xs font-semibold text-indigo-600 mb-1">SCPm SCORE</div>
-          <div class="text-2xl font-bold text-indigo-700">
-            <ng-container *ngIf="data.scpm !== null && data.scpm !== undefined; else scpmScoreNA">
-              {{ formatUnitScore(data.scpm) }}<span class="text-sm font-normal opacity-70"> /1</span>
-            </ng-container>
-            <ng-template #scpmScoreNA>N/A</ng-template>
-          </div>
-        </div>
+        <app-stat-card color="indigo" label="SCPm SCORE">
+          <ng-container *ngIf="data.scpm !== null && data.scpm !== undefined; else scpmScoreNA">
+            {{ formatUnitScore(data.scpm) }}<span class="text-sm font-normal opacity-70"> /1</span>
+          </ng-container>
+          <ng-template #scpmScoreNA>N/A</ng-template>
+        </app-stat-card>
       </div>
 
       <!-- Para quitar la modal de comparacion borrar desde aqui -->
@@ -56,39 +53,23 @@ import { formatUnitScore } from '../utils/score-format.util';
 
       <!-- Connection Metrics -->
       <div class="grid grid-cols-4 gap-4">
-        <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
-          <div class="text-xs font-semibold text-blue-600 mb-1">METHODS</div>
-          <div class="text-2xl font-bold text-blue-700">
-            {{ data.n_methods || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="blue" label="METHODS">{{ data.n_methods || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-          <div class="text-xs font-semibold text-teal-600 mb-1">POSSIBLE PAIRS</div>
-          <div class="text-2xl font-bold text-teal-700">
-            {{ data.n_possible_pairs || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="teal" label="POSSIBLE PAIRS">{{ data.n_possible_pairs || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200">
-          <div class="text-xs font-semibold text-green-600 mb-1">CONNECTED PAIRS</div>
-          <div class="text-2xl font-bold text-green-700">
-            {{ data.n_shared_pairs || 0 }}
-          </div>
-          <div class="text-xs text-green-600 mt-1">
+        <app-stat-card color="green" label="CONNECTED PAIRS">
+          {{ data.n_shared_pairs || 0 }}
+          <div statSubtitle class="text-xs text-green-600 mt-1">
             {{ data.n_possible_pairs > 0
                ? ((data.n_shared_pairs / data.n_possible_pairs) * 100).toFixed(0) + '%'
                : '0%' }} connected
           </div>
-        </div>
+        </app-stat-card>
 
-        <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
-          <div class="text-xs font-semibold text-purple-600 mb-1">COMPONENTS</div>
-          <div class="text-2xl font-bold text-purple-700">
-            {{ data.n_components || 0 }}
-          </div>
-          <div class="text-xs text-purple-600 mt-1">Structural groups</div>
-        </div>
+        <app-stat-card color="purple" label="COMPONENTS">
+          {{ data.n_components || 0 }}
+          <div statSubtitle class="text-xs text-purple-600 mt-1">Structural groups</div>
+        </app-stat-card>
       </div>
 
       <!-- SCPM Formula Breakdown: the union-of-5-relations ratio, with the
@@ -108,40 +89,15 @@ import { formatUnitScore } from '../utils/score-format.util';
            first (right under the formula) since these pair counts are
            what the SCPM result is actually built from. -->
       <div *ngIf="data.breakdown" class="grid grid-cols-5 gap-4">
-        <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 border border-violet-200">
-          <div class="text-xs font-semibold text-violet-600 mb-1">PAIRS VIA VARIABLES (MV)</div>
-          <div class="text-2xl font-bold text-violet-700">
-            {{ data.breakdown.pairs_via_variables || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="violet" label="PAIRS VIA VARIABLES (MV)">{{ data.breakdown.pairs_via_variables || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-lg p-4 border border-rose-200">
-          <div class="text-xs font-semibold text-rose-600 mb-1">PAIRS VIA FILES (MF)</div>
-          <div class="text-2xl font-bold text-rose-700">
-            {{ data.breakdown.pairs_via_files || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="rose" label="PAIRS VIA FILES (MF)">{{ data.breakdown.pairs_via_files || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-          <div class="text-xs font-semibold text-teal-600 mb-1">PAIRS VIA LIBRARY CALLS (ML)</div>
-          <div class="text-2xl font-bold text-teal-700">
-            {{ data.breakdown.pairs_via_library_calls || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="teal" label="PAIRS VIA LIBRARY CALLS (ML)">{{ data.breakdown.pairs_via_library_calls || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
-          <div class="text-xs font-semibold text-pink-600 mb-1">PAIRS VIA CONFIG (MC)</div>
-          <div class="text-2xl font-bold text-pink-700">
-            {{ data.breakdown.pairs_via_config || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="pink" label="PAIRS VIA CONFIG (MC)">{{ data.breakdown.pairs_via_config || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-          <div class="text-xs font-semibold text-indigo-600 mb-1">PAIRS VIA DATA COLUMNS (MD)</div>
-          <div class="text-2xl font-bold text-indigo-700">
-            {{ data.breakdown.pairs_via_data_columns || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="indigo" label="PAIRS VIA DATA COLUMNS (MD)">{{ data.breakdown.pairs_via_data_columns || 0 }}</app-stat-card>
       </div>
 
       <!-- Shared Resources Summary: one card per LCC+_ML relation type
@@ -150,40 +106,15 @@ import { formatUnitScore } from '../utils/score-format.util';
            shared items (distinct variables/files/etc.), not pairs - shown
            second as supporting detail, not what the score is built from. -->
       <div class="grid grid-cols-5 gap-4">
-        <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 border border-violet-200">
-          <div class="text-xs font-semibold text-violet-600 mb-1">SHARED VARIABLES</div>
-          <div class="text-2xl font-bold text-violet-700">
-            {{ data.shared_variable_count || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="violet" label="SHARED VARIABLES">{{ data.shared_variable_count || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-lg p-4 border border-rose-200">
-          <div class="text-xs font-semibold text-rose-600 mb-1">SHARED FILES</div>
-          <div class="text-2xl font-bold text-rose-700">
-            {{ data.shared_file_count || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="rose" label="SHARED FILES">{{ data.shared_file_count || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg p-4 border border-teal-200">
-          <div class="text-xs font-semibold text-teal-600 mb-1">SHARED ML LIBRARY CALLS</div>
-          <div class="text-2xl font-bold text-teal-700">
-            {{ data.shared_library_call_count || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="teal" label="SHARED ML LIBRARY CALLS">{{ data.shared_library_call_count || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-pink-50 to-pink-100 rounded-lg p-4 border border-pink-200">
-          <div class="text-xs font-semibold text-pink-600 mb-1">SHARED CONFIG KEYS</div>
-          <div class="text-2xl font-bold text-pink-700">
-            {{ data.shared_config_key_count || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="pink" label="SHARED CONFIG KEYS">{{ data.shared_config_key_count || 0 }}</app-stat-card>
 
-        <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-          <div class="text-xs font-semibold text-indigo-600 mb-1">SHARED DATA COLUMNS</div>
-          <div class="text-2xl font-bold text-indigo-700">
-            {{ data.shared_data_column_count || 0 }}
-          </div>
-        </div>
+        <app-stat-card color="indigo" label="SHARED DATA COLUMNS">{{ data.shared_data_column_count || 0 }}</app-stat-card>
       </div>
 
       <!-- Disconnected Methods Warning -->

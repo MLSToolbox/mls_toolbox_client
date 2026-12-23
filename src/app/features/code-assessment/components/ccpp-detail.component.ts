@@ -25,15 +25,12 @@ import { Component, Input } from '@angular/core';
           </div>
         </div>
 
-        <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4 border border-indigo-200">
-          <div class="text-xs font-semibold text-indigo-600 mb-1">CCPp SCORE</div>
-          <div class="text-2xl font-bold text-indigo-700">
-            <ng-container *ngIf="data.metrics?.ccp_level !== null && data.metrics?.ccp_level !== undefined; else ccppScoreNA">
-              {{ data.metrics?.ccp_level }}<span class="text-sm font-normal opacity-70"> /5</span>
-            </ng-container>
-            <ng-template #ccppScoreNA>N/A</ng-template>
-          </div>
-        </div>
+        <app-stat-card color="indigo" label="CCPp SCORE">
+          <ng-container *ngIf="data.metrics?.ccp_level !== null && data.metrics?.ccp_level !== undefined; else ccppScoreNA">
+            {{ data.metrics?.ccp_level }}<span class="text-sm font-normal opacity-70"> /5</span>
+          </ng-container>
+          <ng-template #ccppScoreNA>N/A</ng-template>
+        </app-stat-card>
       </div>
 
       <!-- CCP_i Formula Breakdown: single source of truth for the cohesion

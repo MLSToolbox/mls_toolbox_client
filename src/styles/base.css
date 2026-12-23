@@ -275,3 +275,12 @@ a:hover {
 .p-submenu-list::-webkit-scrollbar-track {
   background-color: var(--color-gray-100);
 }
+
+/* The app's actual primary-button background (navy), repeated as an
+   inline style in ~6 places (New Analysis, Confirm, Start new
+   assessment, etc.) - distinct from the unused .btn-primary above,
+   which is a different (purple) accent color that no template
+   references. Hardcoded rgb() to match those call sites exactly. */
+.btn-gradient-primary {
+  background: linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 50, 120) 100%);
+}

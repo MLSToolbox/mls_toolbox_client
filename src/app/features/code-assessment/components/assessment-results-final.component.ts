@@ -2,7 +2,6 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges } from '@angu
 import {
   AnalyzeResponse,
   AnalysisResult,
-  MetricDocSection,
   MetricDocumentation
 } from '@app/core/models';
 import { TreeStructure, ChildChild, AutoDetectedPipeline } from '@app/core/models/upload-zip.model';
@@ -13,7 +12,6 @@ import { FileMetricsAggregatorService, FileMetricsData } from '../services/file-
   selector: 'app-assessment-results-final',
   template: `
     <div class="flex h-full bg-gray-50">
-      
       <app-project-sidebar
         [projectStructure]="projectStructure"
         [selectedPath]="selectedPath"
@@ -136,153 +134,16 @@ import { FileMetricsAggregatorService, FileMetricsData } from '../services/file-
                   </div>
 
                 <!-- Expanded Metric Documentation -->
-                <div *ngIf="isMetricDetailsExpanded(metricId)" class="mx-6 mt-6 bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg border-2 border-blue-200 overflow-hidden">
-                  <div class="px-5 py-3 bg-blue-600 text-white">
-                    <h4 class="font-bold text-sm">Metric Documentation</h4>
-                  </div>
-                  <div *ngIf="getMetricDocumentation(metricId) as doc" class="p-5 space-y-5">
-                    <!-- Summary -->
-                    <div *ngIf="doc.summary" class="bg-white rounded-lg p-4 border border-gray-200">
-                      <div class="text-xs font-semibold text-blue-700 mb-2 uppercase tracking-wide">Summary</div>
-                      <p class="text-sm text-gray-800 leading-relaxed">{{ doc.summary }}</p>
-                    </div>
-
-                    <!-- Structured Sections -->
-                    <div *ngFor="let section of doc.sections" class="bg-white rounded-lg border border-gray-200 overflow-hidden">
-                      <div class="px-4 py-2 border-b border-gray-200 bg-gray-50">
-                        <h5 class="text-xs font-semibold text-blue-700 uppercase tracking-wide">{{ section.title }}</h5>
-                      </div>
-
-                      <div class="p-4" [ngSwitch]="section.type">
-                        <div *ngSwitchCase="'formula'" class="bg-gray-50 rounded-lg border border-gray-200 p-3">
-                          <pre class="font-mono text-xs text-gray-800 whitespace-pre-wrap leading-relaxed">{{ getFormulaExpression(section) }}</pre>
-                        </div>
-
-                        <div *ngSwitchCase="'list'" class="space-y-2">
-                          <div *ngFor="let item of getSectionItems(section)" class="flex gap-2 text-sm text-gray-800">
-                            <span class="text-blue-600 mt-0.5">•</span>
-                            <span>{{ item }}</span>
-                          </div>
-                        </div>
-
-                        <div *ngSwitchCase="'steps'" class="space-y-2">
-                          <div *ngFor="let step of getSectionItems(section); let idx = index" class="flex gap-3 text-sm text-gray-800">
-                            <span class="w-5 h-5 flex items-center justify-center rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex-shrink-0 mt-0.5">{{ idx + 1 }}</span>
-                            <span>{{ step }}</span>
-                          </div>
-                        </div>
-
-                        <div *ngSwitchCase="'table'" class="overflow-x-auto">
-                          <table *ngIf="getSectionTable(section) as table" class="min-w-full text-xs border border-gray-200 rounded-lg overflow-hidden">
-                            <thead class="bg-blue-50">
-                              <tr>
-                                <th *ngFor="let col of table.columns" class="px-3 py-2 text-left font-semibold text-blue-700 border-b border-gray-200">{{ col }}</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr *ngFor="let row of table.rows" class="border-b border-gray-100 last:border-b-0">
-                                <td *ngFor="let cell of row" class="px-3 py-2 text-gray-700 align-top">{{ cell }}</td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-
-                        <div *ngSwitchCase="'note'" class="rounded-lg border p-3 text-sm"
-                             [ngClass]="getNoteToneClass(section)">
-                          {{ getNoteText(section) }}
-                        </div>
-
-                        <div *ngSwitchDefault class="space-y-2">
-                          <p *ngFor="let paragraph of getSectionParagraphs(section)" class="text-sm text-gray-800 leading-relaxed">{{ paragraph }}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Ideal Range -->
-                    <div *ngIf="getIdealRangeEntries(doc, metricId).length > 0">
-                      <div class="text-xs font-semibold text-blue-700 mb-2 uppercase tracking-wide">Ideal Range</div>
-                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <div *ngFor="let entry of getIdealRangeEntries(doc, metricId)"
-                             class="rounded-lg p-3 border"
-                             [ngClass]="entry.toneClass">
-                          <div class="text-xs font-medium mb-1"
-                               [ngClass]="entry.labelToneClass">{{ entry.label }}</div>
-                          <div class="text-sm font-bold"
-                               [ngClass]="entry.valueToneClass">{{ entry.value }}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
+                <app-metric-documentation-panel
+                  *ngIf="isMetricDetailsExpanded(metricId)"
+                  [metricId]="metricId"
+                  [documentation]="getMetricDocumentation(metricId)">
+                </app-metric-documentation-panel>
 
                 <!-- Detailed Messages (Severity/Diagnosis/Recommendation) - disabled for SCPM: no rule-based messages for this metric -->
                 <div *ngIf="metricId !== 'scpm' && selectedFileData[metricId].detailedMessages && selectedFileData[metricId].detailedMessages!.length > 0"
-                     class="mx-6 mt-6 space-y-4">
-                  <div *ngFor="let detailedMsg of selectedFileData[metricId].detailedMessages" 
-                       class="rounded-lg overflow-hidden border-2"
-                       [ngClass]="{
-                         'border-red-300': detailedMsg.severity === 'high' || detailedMsg.severity === 'error',
-                         'border-yellow-300': detailedMsg.severity === 'medium' || detailedMsg.severity === 'warning',
-                         'border-blue-300': detailedMsg.severity === 'low' || detailedMsg.severity === 'info',
-                         'border-green-300': detailedMsg.severity === 'success'
-                       }">
-                    
-                    <!-- Severity Badge -->
-                    <div class="px-4 py-2 flex items-center justify-between"
-                         [ngClass]="{
-                           'bg-red-100': detailedMsg.severity === 'high' || detailedMsg.severity === 'error',
-                           'bg-yellow-100': detailedMsg.severity === 'medium' || detailedMsg.severity === 'warning',
-                           'bg-blue-100': detailedMsg.severity === 'low' || detailedMsg.severity === 'info',
-                           'bg-green-100': detailedMsg.severity === 'success'
-                         }">
-                      <span class="text-xs font-bold uppercase tracking-wide"
-                            [ngClass]="{
-                              'text-red-700': detailedMsg.severity === 'high' || detailedMsg.severity === 'error',
-                              'text-yellow-700': detailedMsg.severity === 'medium' || detailedMsg.severity === 'warning',
-                              'text-blue-700': detailedMsg.severity === 'low' || detailedMsg.severity === 'info',
-                              'text-green-700': detailedMsg.severity === 'success'
-                            }">
-                        {{ detailedMsg.severity }} Severity
-                      </span>
-                      <span *ngIf="detailedMsg.rule_id" class="text-xs font-mono text-gray-600">
-                        Rule #{{ detailedMsg.rule_id }}
-                      </span>
-                    </div>
-
-                    <!-- Diagnosis -->
-                    <div class="px-4 py-3 bg-white border-t border-gray-200">
-                      <div class="flex items-start gap-3">
-                        <svg class="w-5 h-5 flex-shrink-0 mt-0.5"
-                             [ngClass]="{
-                               'text-red-600': detailedMsg.severity === 'high' || detailedMsg.severity === 'error',
-                               'text-yellow-600': detailedMsg.severity === 'medium' || detailedMsg.severity === 'warning',
-                               'text-blue-600': detailedMsg.severity === 'low' || detailedMsg.severity === 'info',
-                               'text-green-600': detailedMsg.severity === 'success'
-                             }"
-                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                        </svg>
-                        <div class="flex-1">
-                          <div class="text-xs font-bold text-gray-500 mb-1 uppercase tracking-wide">Diagnosis</div>
-                          <p class="text-sm text-gray-800">{{ detailedMsg.diagnosis }}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Recommendation -->
-                    <div *ngIf="detailedMsg.recommendation" class="px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 border-t border-gray-200">
-                      <div class="flex items-start gap-3">
-                        <svg class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
-                        </svg>
-                        <div class="flex-1">
-                          <div class="text-xs font-bold text-blue-700 mb-1 uppercase tracking-wide">Recommendation</div>
-                          <p class="text-sm text-blue-900 font-medium">{{ detailedMsg.recommendation }}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                     class="mx-6 mt-6">
+                  <app-detailed-messages [messages]="selectedFileData[metricId].detailedMessages!"></app-detailed-messages>
                 </div>
 
                 <!-- Key Metrics Grid -->
@@ -291,47 +152,11 @@ import { FileMetricsAggregatorService, FileMetricsData } from '../services/file-
                        (no package-level analyzer result), so this bubbles up
                        a summary of the file-level results found underneath it
                        instead of showing "no metrics data". -->
-                  <div *ngIf="selectedFileData[metricId].data.aggregated" class="space-y-4">
-                    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200">
-                      <div class="text-xs font-semibold text-blue-700 mb-1 uppercase tracking-wide">
-                        No package-level {{ formatMetricLabel(metricId) }} result for this folder
-                      </div>
-                      <p class="text-sm text-blue-900">
-                        Showing an aggregate of the {{ selectedFileData[metricId].data.file_count }} {{ selectedFileData[metricId].data.unit_label }}(s) found underneath it.
-                      </p>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      <div class="rounded-lg p-3 border bg-indigo-50 border-indigo-200 text-center">
-                        <div class="text-xs font-semibold text-indigo-600 capitalize">Analyzed</div>
-                        <div class="text-xl font-bold text-indigo-800">{{ selectedFileData[metricId].data.analyzed_count }}</div>
-                      </div>
-                      <div class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
-                        <div class="text-xs font-semibold text-gray-600 capitalize">Not Applicable</div>
-                        <div class="text-xl font-bold text-gray-800">{{ selectedFileData[metricId].data.not_applicable_count }}</div>
-                      </div>
-                      <div *ngFor="let entry of getCohesionCountEntries(selectedFileData[metricId].data.cohesion_counts)"
-                           class="rounded-lg p-3 border bg-gray-50 border-gray-200 text-center">
-                        <div class="text-xs font-semibold text-gray-600 capitalize">{{ entry.label.replace('_', ' ').replace('file', 'module') }}</div>
-                        <div class="text-xl font-bold text-gray-800">{{ entry.count }}</div>
-                      </div>
-                    </div>
-                    <div class="overflow-x-auto rounded-lg border border-gray-200">
-                      <table class="min-w-full text-xs">
-                        <thead class="bg-gray-50">
-                          <tr>
-                            <th class="px-3 py-2 text-left font-semibold text-gray-600 capitalize">{{ selectedFileData[metricId].data.unit_label }}</th>
-                            <th class="px-3 py-2 text-left font-semibold text-gray-600">Cohesion Level</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr *ngFor="let file of selectedFileData[metricId].data.files" class="border-t border-gray-100">
-                            <td class="px-3 py-2 font-mono text-gray-700">{{ file.path }}</td>
-                            <td class="px-3 py-2 text-gray-700 capitalize">{{ (file.cohesion_level || 'N/A').replace('_', ' ').replace('file', 'module') }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                  <app-aggregated-metric-summary
+                    *ngIf="selectedFileData[metricId].data.aggregated"
+                    [data]="selectedFileData[metricId].data"
+                    [metricLabel]="formatMetricLabel(metricId)">
+                  </app-aggregated-metric-summary>
 
                   <ng-container *ngIf="!selectedFileData[metricId].data.aggregated">
                   <app-ccpm-detail *ngIf="metricId === 'ccpm'" [data]="selectedFileData[metricId].data"></app-ccpm-detail>
@@ -462,13 +287,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
     }
   }
 
-  getCohesionCountEntries(counts: Record<string, number> | undefined): Array<{ label: string; count: number }> {
-    if (!counts) return [];
-    return Object.entries(counts)
-      .filter(([label]) => !FileMetricsAggregatorService.NOT_APPLICABLE_LEVELS.has(label))
-      .map(([label, count]) => ({ label, count }));
-  }
-
   getFileName(path: string): string {
     // For the project root ("/"), there's no name after the last "/" -
     // fall back to "" rather than the raw path, which would duplicate the
@@ -509,28 +327,6 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
       return { value: formatUnitScore(normalized, 2), max: '1' };
     }
     return { value: metric.score.toFixed(2), max: String(idealMax) };
-  }
-
-  getCategoryClass(category: string): string {
-    const classes: { [key: string]: string } = {
-      'cohesion': 'bg-purple-100 text-purple-800',
-      'complexity': 'bg-blue-100 text-blue-800',
-      'maintainability': 'bg-green-100 text-green-800',
-      'quality': 'bg-yellow-100 text-yellow-800',
-      'structure': 'bg-orange-100 text-orange-800',
-      'detection': 'bg-gray-100 text-gray-800'
-    };
-    return classes[category] || 'bg-gray-100 text-gray-800';
-  }
-
-  getScoreTextClass(score: number): string {
-    if (score >= 7) return 'text-green-600';
-    if (score >= 4) return 'text-yellow-600';
-    return 'text-red-600';
-  }
-
-  getTotalMetrics(): number {
-    return this.allMetrics.length;
   }
 
   getTotalFiles(): number {
@@ -613,122 +409,15 @@ export class AssessmentResultsFinalComponent implements OnInit, OnChanges {
 
     return null;
   }
-
   onExportResults(): void {
     this.exportResults.emit();
   }
-
-  getCallGraphEntries(callGraph: { [method: string]: string[] }): Array<[string, string[]]> {
-    return Object.entries(callGraph) as Array<[string, string[]]>;
-  }
-
   getMetricDescription(metricId: string): string {
     const metric = this.allMetrics.find(m => m.analyzer_id === metricId);
     return metric?.documentation?.summary || '';
   }
-
   getMetricDocumentation(metricId: string): MetricDocumentation | null {
     const metric = this.allMetrics.find(m => m.analyzer_id === metricId);
     return metric?.documentation || null;
   }
-
-  getFormulaExpression(section: MetricDocSection): string {
-    return section?.content?.expression || '';
-  }
-
-  getSectionParagraphs(section: MetricDocSection): string[] {
-    const paragraphs = section?.content?.paragraphs;
-    if (!Array.isArray(paragraphs)) return [];
-    return paragraphs.filter((paragraph: unknown): paragraph is string => typeof paragraph === 'string');
-  }
-
-  getSectionItems(section: MetricDocSection): string[] {
-    const items = section?.content?.items;
-    if (!Array.isArray(items)) return [];
-    return items.filter((item: unknown): item is string => typeof item === 'string');
-  }
-
-  getSectionTable(section: MetricDocSection): { columns: string[]; rows: string[][] } | null {
-    const table = section?.content;
-    if (!table || !Array.isArray(table.columns) || !Array.isArray(table.rows)) return null;
-
-    const columns = table.columns.filter((column: unknown): column is string => typeof column === 'string');
-    const rows = table.rows
-      .filter((row: unknown): row is unknown[] => Array.isArray(row))
-      .map((row: unknown[]) =>
-        row.map((cell) => (typeof cell === 'string' ? cell : String(cell ?? '')))
-      );
-
-    if (columns.length === 0 || rows.length === 0) return null;
-    return { columns, rows };
-  }
-
-  getNoteText(section: MetricDocSection): string {
-    return section?.content?.text || '';
-  }
-
-  getNoteToneClass(section: MetricDocSection): string {
-    const tone = section?.content?.tone;
-    if (tone === 'warning') return 'bg-yellow-50 border-yellow-200 text-yellow-800';
-    if (tone === 'success') return 'bg-green-50 border-green-200 text-green-800';
-    return 'bg-blue-50 border-blue-200 text-blue-800';
-  }
-
-  getIdealRangeEntries(doc: MetricDocumentation, metricId: string): Array<{
-    label: string;
-    value: string;
-    toneClass: string;
-    labelToneClass: string;
-    valueToneClass: string;
-  }> {
-    // SCPm's ideal_range.max is stored as 10 (the internal 0-10 API-score
-    // scale used to normalize the Project Overview card), but SCPm is always
-    // displayed on its native 0-1 ratio scale, so show that scale here too.
-    const idealRange = metricId === 'scpm'
-      ? { ...(doc?.ideal_range || {}), min: 0, max: 1 }
-      : (doc?.ideal_range || {});
-    const entries: Array<{
-      label: string;
-      value: string;
-      toneClass: string;
-      labelToneClass: string;
-      valueToneClass: string;
-    }> = [];
-
-    const addEntry = (
-      label: string,
-      value: unknown,
-      toneClass: string,
-      labelToneClass: string,
-      valueToneClass: string,
-    ): void => {
-      if (value === undefined || value === null || value === '') return;
-      entries.push({
-        label,
-        value: String(value),
-        toneClass,
-        labelToneClass,
-        valueToneClass,
-      });
-    };
-
-    addEntry(
-      'Min',
-      idealRange.min,
-      'bg-blue-50 border-blue-200',
-      'text-blue-600',
-      'text-blue-700',
-    );
-    addEntry(
-      'Max',
-      idealRange.max,
-      'bg-indigo-50 border-indigo-200',
-      'text-indigo-600',
-      'text-indigo-700',
-    );
-
-    return entries;
-  }
-
-
 }

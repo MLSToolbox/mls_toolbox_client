@@ -1,17 +1,8 @@
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { AutoDetectedPipeline } from '@app/core/models/upload-zip.model';
 import { RunAnalysisOptions } from "../models/assessment.models";
-
-interface MetricType {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  selected: boolean;
-  config: {
-    metrics: string[];
-  };
-}
+import { MetricType, createMetricTypes } from "../models/metric-types";
+import { PipelineStageMergeService } from "../services/pipeline-stage-merge.service";
 
 @Component({
   selector: "app-assessment-structure",
@@ -98,8 +89,7 @@ interface MetricType {
             <button
               (click)="onContinue()"
               [disabled]="!hasSelection || isAnalyzing"
-              class="w-full px-6 py-3 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              style="background: linear-gradient(135deg, rgb(0, 32, 96) 0%, rgb(0, 50, 120) 100%);"
+              class="w-full px-6 py-3 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 btn-gradient-primary"
             >
               <svg
                 *ngIf="!isAnalyzing"
@@ -179,39 +169,9 @@ export class AssessmentStructureComponent implements OnInit {
   @Output() runAnalysis = new EventEmitter<RunAnalysisOptions>();
   @Output() back = new EventEmitter<void>();
 
-  metricTypes: MetricType[] = [
-    {
-      id: "cohesion",
-      name: "Cohesion",
-      description:
-        "Analyze code cohesion using module and package-level metrics",
-      enabled: true,
-      selected: false,
-      config: {
-        metrics: ["ccpm", "scpm", "ccpp"],
-      },
-    },
-    {
-      id: "coupling",
-      name: "Coupling",
-      description: "Analyze code coupling metrics.",
-      enabled: false,
-      selected: false,
-      config: {
-        metrics: [],
-      },
-    },
-    {
-      id: "solid",
-      name: "SOLID",
-      description: "Analyze SOLID principles adherence.",
-      enabled: false,
-      selected: false,
-      config: {
-        metrics: [],
-      },
-    },
-  ];
+  metricTypes: MetricType[] = createMetricTypes();
+
+  constructor(private stageMerge: PipelineStageMergeService) { }
 
   ngOnInit(): void {
     // Select first enabled option by default
@@ -226,13 +186,14 @@ export class AssessmentStructureComponent implements OnInit {
   }
 
   get confirmedFileCount(): number {
-    return Object.values(this.getMergedStages()).filter(
+    const mergedStages = this.stageMerge.mergeStages(this.autoDetectedPipeline, this.manualFileStages);
+    return Object.values(mergedStages).filter(
       (stages) => Array.isArray(stages) && stages.length > 0,
     ).length;
   }
 
   get hasAnalyzableFiles(): boolean {
-    const mergedStages = this.getMergedStages();
+    const mergedStages = this.stageMerge.mergeStages(this.autoDetectedPipeline, this.manualFileStages);
     return Object.values(mergedStages).some((stages) => Array.isArray(stages) && stages.length > 0);
   }
 
@@ -252,105 +213,16 @@ export class AssessmentStructureComponent implements OnInit {
         metrics: [...selectedType.config.metrics],
       };
 
-      if (this.hasManualOverrides) {
+      if (this.stageMerge.hasManualOverrides(this.manualFileStages, this.manualMixedContentOverrides)) {
         payload.pipeline_overrides = {
-          file_stages: this.getManualOverrides(),
+          file_stages: this.stageMerge.buildManualOverrides(this.manualFileStages),
           excluded_files: [],
-          mixed_content_overrides: this.getManualMixedContentOverrides(),
+          mixed_content_overrides: this.stageMerge.buildManualMixedContentOverrides(this.manualMixedContentOverrides),
         };
       }
 
-
       this.runAnalysis.emit(payload);
     }
-  }
-
-  private getMergedStages(): { [key: string]: string[] } {
-    const merged: { [key: string]: string[] } = {};
-
-    // 1. Populate with auto-detected stages (prefer file-centric map when available)
-    if (this.autoDetectedPipeline?.file_stages) {
-      Object.entries(this.autoDetectedPipeline.file_stages).forEach(
-        ([file, stages]) => {
-          const normalizedFile = this.normalizePath(file);
-          if (!normalizedFile) {
-            return;
-          }
-          merged[normalizedFile] = Array.isArray(stages)
-            ? [...new Set(stages)]
-            : [];
-        },
-      );
-    } else if (this.autoDetectedPipeline?.detected_stages) {
-      const detectedStages = this.autoDetectedPipeline.detected_stages as any;
-      Object.entries(detectedStages).forEach(([stage, files]) => {
-        if (files && Array.isArray(files)) {
-          files.forEach((f: any) => {
-            const filePath = this.normalizePath(String(f.file || ""));
-            if (!filePath) {
-              return;
-            }
-            if (!merged[filePath]) {
-              merged[filePath] = [];
-            }
-            if (!merged[filePath].includes(stage)) {
-              merged[filePath].push(stage);
-            }
-          });
-        }
-      });
-    }
-
-    // 2. Apply manual overrides confirmed in the Validate Pipeline step.
-    // This will overwrite auto-detected stages for files that have been manually edited.
-    // Keeping an empty array in manualFileStages effectively removes the file from analysis.
-    Object.entries(this.manualFileStages || {}).forEach(([file, stages]) => {
-      const normalizedFile = this.normalizePath(file);
-      if (!normalizedFile) {
-        return;
-      }
-      merged[normalizedFile] = [...stages];
-    });
-    return merged;
-  }
-
-  private get hasManualOverrides(): boolean {
-    return (
-      Object.keys(this.manualFileStages || {}).length > 0 ||
-      Object.keys(this.manualMixedContentOverrides || {}).length > 0
-    );
-  }
-
-  private getManualMixedContentOverrides(): { [key: string]: boolean } {
-    const overrides: { [key: string]: boolean } = {};
-
-    Object.entries(this.manualMixedContentOverrides || {}).forEach(([file, value]) => {
-      const normalizedFile = this.normalizePath(file);
-      if (!normalizedFile) {
-        return;
-      }
-      overrides[normalizedFile] = value;
-    });
-
-    return overrides;
-  }
-
-  private getManualOverrides(): { [key: string]: string[] } {
-    const overrides: { [key: string]: string[] } = {};
-
-    Object.entries(this.manualFileStages || {}).forEach(([file, stages]) => {
-      const normalizedFile = this.normalizePath(file);
-      if (!normalizedFile) {
-        return;
-      }
-      overrides[normalizedFile] = Array.isArray(stages) ? [...new Set(stages)] : [];
-    });
-
-    return overrides;
-  }
-
-  private normalizePath(path: string): string {
-    return path.replace(/\\/g, "/").replace(/^\/+/, "").trim();
   }
 
   onBack(): void {
