@@ -22,8 +22,6 @@ export class DatasetDifferencesService {
 
   /** 0 = network error; 502/503/504 = the gateway could not reach the service. */
   private static readonly UNAVAILABLE_STATUSES = [0, 502, 503, 504];
-  private static readonly UNAVAILABLE_MESSAGE =
-    "The comparison service is not available right now. Please try again in a few minutes.";
 
   /** The dictionary does not change while the page is open: ask for it once. */
   private dictionary$: Observable<DsdDictionary> | null = null;
@@ -127,25 +125,29 @@ export class DatasetDifferencesService {
 
     const serverMessage = await this.serverMessage(error.error);
 
-    // Network error or the gateway cannot reach the service: a friendly message for the user, the
-    // technical text (e.g. the HTTPConnectionPool error of the gateway) only in the console.
-    if (DatasetDifferencesService.UNAVAILABLE_STATUSES.includes(error.status)) {
-      console.error("Dataset differences service not available:", error.status, serverMessage || error.message);
-      return DatasetDifferencesService.UNAVAILABLE_MESSAGE;
-    }
-
+    // The zips are too large: the limit can also be the one of a proxy, which answers without JSON.
     if (error.status === 413) {
       return serverMessage
         ? `The zip files are too large. ${serverMessage}`
         : "The zip files are too large.";
     }
-    if (serverMessage) {
-      return serverMessage;
+
+    // No connection, the gateway cannot reach the service, or an answer that is not the JSON of the service (e.g. an
+    // HTML error page): a friendly message for the user, the technical text only in the console.
+    if (DatasetDifferencesService.UNAVAILABLE_STATUSES.includes(error.status) || !serverMessage) {
+      console.error("Dataset differences service not available:", error.status, serverMessage || error.message);
+      return this.unavailableMessage(error.status);
     }
-    return `Unexpected error (HTTP ${error.status}).`;
+    return serverMessage;
   }
 
-  /** The `error` of the JSON body, with or without `success` (the gateway's 503 has none). */
+  /** Status 0 means that there was no HTTP answer, so there is no code to show. */
+  private unavailableMessage(status: number): string {
+    const code = status ? ` (HTTP ${status})` : "";
+    return `The comparison service is not available right now${code}. Please try again later or contact the administrators.`;
+  }
+
+  /** The `error` of the JSON body, with or without `success` (the gateway's 503 has none); null if it is not JSON. */
   private async serverMessage(body: unknown): Promise<string | null> {
     let parsed: unknown = body;
     try {
@@ -155,17 +157,19 @@ export class DatasetDifferencesService {
         parsed = JSON.parse(body);
       }
     } catch {
-      return typeof body === "string" && body.trim() && body.length < 300 ? body.trim() : null;
+      return null;
     }
-    if (parsed && typeof parsed === "object") {
-      const value = (parsed as { error?: unknown; message?: unknown }).error ??
-        (parsed as { message?: unknown }).message;
-      if (typeof value === "string" && value.trim()) {
-        return value.trim();
-      }
-      if (value && typeof value === "object" && typeof (value as { message?: unknown }).message === "string") {
-        return (value as { message: string }).message;
-      }
+    // Angular's own object for a 200 whose body is not JSON: { error: SyntaxError, text }.
+    if (!parsed || typeof parsed !== "object" || (parsed as { error?: unknown }).error instanceof Error) {
+      return null;
+    }
+    const value = (parsed as { error?: unknown; message?: unknown }).error ??
+      (parsed as { message?: unknown }).message;
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+    if (value && typeof value === "object" && typeof (value as { message?: unknown }).message === "string") {
+      return (value as { message: string }).message;
     }
     return null;
   }
